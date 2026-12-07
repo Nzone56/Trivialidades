@@ -21,6 +21,8 @@ export const user = sqliteTable("user", {
   image: text("image"),
   // 'admin' or 'player'. Not user-writable: Better Auth declares it with `input: false`; only the seed script sets 'admin'.
   role: text("role").notNull().default("player"),
+  // Better Auth's anonymous plugin: true for guests. Linking Google sets it to false (`shared/lib/auth/hooks.ts`).
+  isAnonymous: integer("is_anonymous", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
