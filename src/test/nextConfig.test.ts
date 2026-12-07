@@ -1,9 +1,15 @@
 // @vitest-environment node
-import nextConfig, { securityHeaders } from "../../next.config";
+import nextConfig, { MEDIA_CSP, securityHeaders } from "../../next.config";
 
 describe("next.config security headers", () => {
-  it("applies them to every path", async () => {
-    await expect(nextConfig.headers?.()).resolves.toEqual([{ source: "/:path*", headers: securityHeaders }]);
+  it("applies them to every path, and a sandbox CSP to stored media", async () => {
+    await expect(nextConfig.headers?.()).resolves.toEqual([
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/media/:path*", headers: [{ key: "Content-Security-Policy", value: MEDIA_CSP }] },
+    ]);
+    expect(MEDIA_CSP).toContain("default-src 'none'");
+    expect(MEDIA_CSP).toContain("sandbox");
+    expect(MEDIA_CSP).toContain("frame-ancestors 'none'");
     expect(nextConfig.poweredByHeader).toBe(false);
   });
 

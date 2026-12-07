@@ -11,6 +11,8 @@ export const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];
 
+export const MEDIA_CSP = "default-src 'none'; frame-ancestors 'none'; sandbox";
+
 // Tailwind runs through PostCSS (postcss.config.mjs). The scaffold's `@tailwindcss/turbopack` loader rule was removed:
 // in a previous project its output was not invalidated on edits, so `next dev` kept serving stale CSS.
 const nextConfig: NextConfig = {
@@ -27,7 +29,12 @@ const nextConfig: NextConfig = {
   // Don't advertise the framework in an X-Powered-By header.
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Config headers replace a Route Handler's header of the same name, so the stored files' sandbox CSP lives here
+      // (a later rule wins): even a file that slipped past the content check can't run scripts in the app's origin.
+      { source: "/media/:path*", headers: [{ key: "Content-Security-Policy", value: MEDIA_CSP }] },
+    ];
   },
 };
 

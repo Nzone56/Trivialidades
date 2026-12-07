@@ -1,9 +1,9 @@
 import "server-only";
 
-import { eq, sum } from "drizzle-orm";
+import { sum } from "drizzle-orm";
 
 import { getDb } from "@/shared/lib/db/client";
-import { media, type Media } from "@/shared/lib/db/schema";
+import { media } from "@/shared/lib/db/schema";
 
 export const MEDIA_CACHE_TAG = "media";
 
@@ -18,9 +18,4 @@ export async function getMediaUsageBytes(): Promise<number> {
     .select({ total: sum(media.bytes) })
     .from(media);
   return Number(row?.total ?? 0);
-}
-
-export async function getMediaById(id: string): Promise<Media | null> {
-  const [row] = await getDb().select().from(media).where(eq(media.id, id));
-  return row ?? null;
 }

@@ -6,7 +6,7 @@ import { createTestDb, TEST_ENV, type TestDb } from "@/test/db";
 import { ADMIN_COPY } from "../copy";
 import { ADMIN_HOME_PATH, ADMIN_SIGN_IN_PATH } from "../lib/paths";
 
-import { signIn, signOut } from "./actions";
+import { devSignIn, signIn, signOut } from "./actions";
 import { GLOBAL_KEY, MAX_ATTEMPTS } from "./throttle";
 
 let db: TestDb;
@@ -87,6 +87,40 @@ describe("signIn", () => {
     resetServerEnvForTests();
     await expect(signIn(ADMIN)).resolves.toEqual(FAILURE);
     expect(api.signInEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("devSignIn", () => {
+  const enableDev = () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ADMIN_EMAIL", "Admin@Example.com");
+    vi.stubEnv("ADMIN_PASSWORD", ADMIN.password);
+  };
+
+  it("signs in the admin from .env.local in next dev with a local database", async () => {
+    enableDev();
+    await expect(devSignIn()).rejects.toThrow(`REDIRECT:${ADMIN_HOME_PATH}`);
+    expect(api.signInEmail).toHaveBeenCalledWith({ body: { ...ADMIN, rememberMe: true }, headers: requestHeaders });
+  });
+
+  it("is refused outside next dev and against a remote database", async () => {
+    enableDev();
+    vi.stubEnv("NODE_ENV", "production");
+    await expect(devSignIn()).resolves.toEqual(FAILURE);
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DATABASE_URL", "libsql://trivialidades-org.turso.io");
+    await expect(devSignIn()).resolves.toEqual(FAILURE);
+    expect(api.signInEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non-admin email and reports a wrong password", async () => {
+    enableDev();
+    vi.stubEnv("ADMIN_EMAIL", "player@example.com");
+    await expect(devSignIn()).resolves.toEqual(FAILURE);
+    expect(api.signInEmail).not.toHaveBeenCalled();
+    enableDev();
+    vi.stubEnv("ADMIN_PASSWORD", "wrong password");
+    await expect(devSignIn()).resolves.toEqual(FAILURE);
   });
 });
 

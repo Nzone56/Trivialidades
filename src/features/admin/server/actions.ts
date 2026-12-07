@@ -10,6 +10,7 @@ import { getDb } from "@/shared/lib/db/client";
 import { user } from "@/shared/lib/db/schema";
 
 import { ADMIN_COPY } from "../copy";
+import { isDevSignInEnabled } from "../lib/devSignIn";
 import { ADMIN_HOME_PATH, ADMIN_SIGN_IN_PATH } from "../lib/paths";
 import { signInSchema, type SignInResult } from "../types/signIn";
 
@@ -43,6 +44,25 @@ export async function signIn(input: unknown): Promise<SignInResult> {
 
     await getAuth().api.signInEmail({ body: { email, password: parsed.data.password, rememberMe: true }, headers: requestHeaders });
     await clearAttempts(key);
+  } catch {
+    return FAILURE;
+  }
+
+  redirect(ADMIN_HOME_PATH);
+}
+
+/**
+ * Local development only: signs in the seeded admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env.local`, through
+ * Better Auth like `signIn`. Refused unless `isDevSignInEnabled` (`next dev` with a `file:` database).
+ */
+export async function devSignIn(): Promise<SignInResult> {
+  if (!isDevSignInEnabled(process.env)) return FAILURE;
+  const email = (process.env.ADMIN_EMAIL ?? "").toLowerCase();
+  const password = process.env.ADMIN_PASSWORD ?? "";
+
+  try {
+    if (!(await isAdminEmail(email))) return FAILURE;
+    await getAuth().api.signInEmail({ body: { email, password, rememberMe: true }, headers: await headers() });
   } catch {
     return FAILURE;
   }

@@ -100,7 +100,7 @@ SQLite has no RLS: every read and write goes through `server-only` modules, whic
 
 ## 6. Key technical rules
 
-- **Scoring is server-side.** The player gets questions and options without the answer. `startPlay` creates the play and returns the question set; `answerQuestion` (Server Action / RPC) stores the answer with the server timestamp, checks it against `private.correct_options`, and returns whether it was right (and the correct option, if reveal is immediate). Elapsed time comes from server timestamps, with a small tolerance, so a modified client can't fake speed.
+- **Scoring is server-side.** The player gets questions and options without the answer. `startPlay` creates the play and returns the question set; `answerQuestion` (Server Action) stores the answer with the server timestamp, checks it against `correct_options` (read only by the scoring module), and returns whether it was right (and the correct option, if reveal is immediate). Elapsed time comes from server timestamps, with a small tolerance, so a modified client can't fake speed.
 - **Uploads**: browser → `uploadMedia` Server Action (re-verifies the admin) → Turso. Images resized to WebP in the browser; audio cut and encoded to MP3 in the browser (Web Audio API decode + a JS MP3 encoder in a Web Worker). Server checks size, declared type and real content, records the `media` row, and refuses past 80% of the budget.
 - **Media of drafts** is unguessable (random path), and deleting a question or trivia deletes its media.
 - **Audio on phones**: nothing plays until a user tap ("Comenzar"); one shared `AudioContext` handles clips, countdown and effects; preload the next question's clip during the current one.

@@ -8,6 +8,8 @@ const run = vi.fn();
 vi.mock("@/shared/lib/db/client", () => ({ getDb: () => ({ run }) }));
 const purgeExpiredAttempts = vi.fn(async () => {});
 vi.mock("@/features/admin/server/throttle", () => ({ purgeExpiredAttempts: () => purgeExpiredAttempts() }));
+const sweepOrphanMedia = vi.fn(async () => []);
+vi.mock("@/features/trivia/server/mediaRefs", () => ({ sweepOrphanMedia: () => sweepOrphanMedia() }));
 
 const call = (authorization?: string) => GET(new Request("http://localhost:3000/api/cron/keep-alive", { headers: authorization ? { authorization } : {} }));
 
@@ -24,11 +26,12 @@ afterEach(() => {
 });
 
 describe("GET /api/cron/keep-alive", () => {
-  it("runs one query, purges expired throttle rows and answers 200 with the cron secret", async () => {
+  it("runs one query, purges expired throttle rows, sweeps orphan media and answers 200 with the cron secret", async () => {
     const response = await call(`Bearer ${TEST_ENV.CRON_SECRET}`);
     expect(response.status).toBe(200);
     expect(run).toHaveBeenCalledTimes(1);
     expect(purgeExpiredAttempts).toHaveBeenCalledTimes(1);
+    expect(sweepOrphanMedia).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -39,6 +42,7 @@ describe("GET /api/cron/keep-alive", () => {
     const response = await call(authorization);
     expect(response.status).toBe(401);
     expect(run).not.toHaveBeenCalled();
+    expect(sweepOrphanMedia).not.toHaveBeenCalled();
   });
 
   it("answers 401 when CRON_SECRET is not configured", async () => {
