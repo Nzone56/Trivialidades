@@ -58,4 +58,33 @@ describe("getAuth", () => {
     const { options } = await loadAuth();
     expect(options.user?.additionalFields?.role).toMatchObject({ input: false, defaultValue: "player" });
   });
+
+  it("keeps the session cookie Strict but lets the OAuth state cookie survive Google's cross-site redirect", async () => {
+    const auth = await loadAuth();
+    const context = await auth.$context;
+    expect(context.authCookies.sessionToken.attributes.sameSite).toBe("strict");
+    expect(context.createAuthCookie("state").attributes).toMatchObject({ sameSite: "lax", httpOnly: true });
+  });
+
+  it("closes the HTTP sign-in, profile and guest-deletion endpoints; sign-ins run through throttled actions", async () => {
+    const { options } = await loadAuth();
+    expect(options.disabledPaths).toEqual(expect.arrayContaining(["/sign-in/anonymous", "/update-user", "/delete-anonymous-user"]));
+  });
+
+  it("enables anonymous guests and never links Google to an existing user by email", async () => {
+    const { options } = await loadAuth();
+    expect(options.plugins?.map((plugin) => plugin.id)).toEqual(expect.arrayContaining(["anonymous"]));
+    expect(options.account?.accountLinking).toMatchObject({ enabled: true, disableImplicitLinking: true });
+  });
+
+  it("offers Google only when both credentials are set", async () => {
+    expect((await loadAuth()).options.socialProviders).toEqual({});
+    vi.stubEnv("GOOGLE_CLIENT_ID", "client-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "client-secret");
+    const { getServerEnv, resetServerEnvForTests } = await import("../env");
+    resetServerEnvForTests();
+    expect((await loadAuth()).options.socialProviders).toHaveProperty("google.clientId", "client-id");
+    const { isGoogleConfigured } = await import("./auth");
+    expect(isGoogleConfigured(getServerEnv())).toBe(true);
+  });
 });

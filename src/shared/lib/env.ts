@@ -18,7 +18,14 @@ export const serverEnvSchema = z
     // Protects the keep-alive cron. Optional so local dev works; the route refuses every call without it.
     CRON_SECRET: optionalSecret(16),
     // Bytes of media the database may hold. Uploads are refused past 80% of it. Default: Turso Free's 5 GB.
+    // Google sign-in for players (#7). Both or neither: without them the Google button is hidden and guests still play.
+    GOOGLE_CLIENT_ID: optionalSecret(1),
+    GOOGLE_CLIENT_SECRET: optionalSecret(1),
     MEDIA_STORAGE_BUDGET_BYTES: z.preprocess((value) => (value === "" ? undefined : value), z.coerce.number().int().positive().default(5_000_000_000)),
+  })
+  .refine((env) => Boolean(env.GOOGLE_CLIENT_ID) === Boolean(env.GOOGLE_CLIENT_SECRET), {
+    message: "Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither",
+    path: ["GOOGLE_CLIENT_SECRET"],
   })
   .refine((env) => env.DATABASE_URL.startsWith("file:") || Boolean(env.DATABASE_AUTH_TOKEN), {
     message: "DATABASE_AUTH_TOKEN is required for a remote database",
