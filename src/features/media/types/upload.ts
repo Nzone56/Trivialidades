@@ -64,6 +64,3 @@ export interface UploadedMedia {
 }
 
 export type UploadMediaResult = { ok: true; media: UploadedMedia } | { ok: false; error: string };
-export type DeleteMediaResult = { ok: true } | { ok: false; error: string };
-
-export const mediaIdSchema = z.uuid();

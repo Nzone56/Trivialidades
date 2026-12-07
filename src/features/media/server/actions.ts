@@ -2,7 +2,6 @@
 
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
 import { updateTag } from "next/cache";
 
 import { getAdmin } from "@/features/admin/server/auth";
@@ -14,9 +13,9 @@ import { MEDIA_COPY } from "../copy";
 import { mediaPath, mediaUrl } from "../lib/paths";
 import { exceedsQuota } from "../lib/quota";
 import { sniffMime } from "../lib/sniffMime";
-import { mediaIdSchema, uploadMediaSchema, type DeleteMediaResult, type MediaMime, type UploadMediaResult } from "../types/upload";
+import { uploadMediaSchema, type MediaMime, type UploadMediaResult } from "../types/upload";
 
-import { getMediaById, getMediaUsageBytes, MEDIA_CACHE_TAG } from "./queries";
+import { getMediaUsageBytes, MEDIA_CACHE_TAG } from "./queries";
 import { deleteObject, putObject } from "./storage";
 
 const { errors } = MEDIA_COPY;
@@ -62,25 +61,5 @@ export async function uploadMedia(formData: FormData): Promise<UploadMediaResult
     return { ok: true, media: { id, kind: input.kind, path, url: mediaUrl(path), bytes: data.byteLength, mime, durationMs } };
   } catch {
     return fail(errors.uploadFailed);
-  }
-}
-
-/** Deletes a file and its `media` row. For the builder, when a question, option or trivia drops its media. */
-export async function deleteMedia(id: unknown): Promise<DeleteMediaResult> {
-  if (!(await getAdmin())) return fail(errors.unauthorized);
-
-  const parsed = mediaIdSchema.safeParse(id);
-  if (!parsed.success) return fail(errors.notFound);
-
-  try {
-    const row = await getMediaById(parsed.data);
-    if (!row) return fail(errors.notFound);
-    // Object first: if it fails, the row stays and the delete can be retried.
-    await deleteObject(row.path);
-    await getDb().delete(media).where(eq(media.id, row.id));
-    updateTag(MEDIA_CACHE_TAG);
-    return { ok: true };
-  } catch {
-    return fail(errors.deleteFailed);
   }
 }

@@ -5,7 +5,7 @@ import { createTestDb, TEST_ENV, type TestDb } from "@/test/db";
 
 import { MEDIA_COPY } from "../copy";
 
-import { deleteMedia, uploadMedia } from "./actions";
+import { uploadMedia } from "./actions";
 import { MEDIA_CACHE_TAG } from "./queries";
 import { getObject } from "./storage";
 
@@ -111,39 +111,5 @@ describe("uploadMedia", () => {
     await db.run("DROP TABLE media");
     expect(await uploadMedia(image())).toEqual({ ok: false, error: errors.uploadFailed });
     expect(await db.select().from(mediaObjects)).toEqual([]);
-  });
-});
-
-describe("deleteMedia", () => {
-  it("removes both the object and the row", async () => {
-    const uploaded = await uploadMedia(image());
-    if (!uploaded.ok) throw new Error(uploaded.error);
-    updateTag.mockClear();
-
-    expect(await deleteMedia(uploaded.media.id)).toEqual({ ok: true });
-    expect(await db.select().from(media)).toEqual([]);
-    expect(await getObject(uploaded.media.path)).toBeNull();
-    expect(updateTag).toHaveBeenCalledWith(MEDIA_CACHE_TAG);
-  });
-
-  it("refuses a non-admin and keeps the file", async () => {
-    const uploaded = await uploadMedia(image());
-    if (!uploaded.ok) throw new Error(uploaded.error);
-    getAdmin.mockResolvedValue(null);
-    expect(await deleteMedia(uploaded.media.id)).toEqual({ ok: false, error: errors.unauthorized });
-    expect(await db.select().from(media)).toHaveLength(1);
-  });
-
-  it("reports an unknown or malformed id as not found", async () => {
-    expect(await deleteMedia("0b9c6b7e-7a43-4f7e-9d0e-2c1f5a8b9e10")).toEqual({ ok: false, error: errors.notFound });
-    expect(await deleteMedia("../etc/passwd")).toEqual({ ok: false, error: errors.notFound });
-  });
-
-  it("keeps the row when the object can't be deleted, so the delete can be retried", async () => {
-    const uploaded = await uploadMedia(image());
-    if (!uploaded.ok) throw new Error(uploaded.error);
-    await db.run("DROP TABLE media_objects");
-    expect(await deleteMedia(uploaded.media.id)).toEqual({ ok: false, error: errors.deleteFailed });
-    expect(await db.select().from(media)).toHaveLength(1);
   });
 });

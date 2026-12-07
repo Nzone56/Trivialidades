@@ -1,5 +1,5 @@
 import { parseByteRange } from "./byteRange";
-import { isMediaPath, mediaPath, mediaUrl } from "./paths";
+import { findMediaPaths, isAudioPath, isImagePath, isMediaPath, mediaPath, mediaUrl } from "./paths";
 import { exceedsQuota } from "./quota";
 import { sniffMime } from "./sniffMime";
 
@@ -75,5 +75,22 @@ describe("parseByteRange", () => {
     expect(parseByteRange("bytes=100-", 100)).toBe("unsatisfiable");
     expect(parseByteRange("bytes=5-2", 100)).toBe("unsatisfiable");
     expect(parseByteRange("bytes=-0", 100)).toBe("unsatisfiable");
+  });
+});
+
+describe("isImagePath / isAudioPath / findMediaPaths", () => {
+  const id = "0b9c6b7e-7a43-4f7e-9d0e-2c1f5a8b9e10";
+
+  it("tell images and clips apart", () => {
+    expect(isImagePath(`images/${id}.webp`)).toBe(true);
+    expect(isImagePath(`audio/${id}.mp3`)).toBe(false);
+    expect(isAudioPath(`audio/${id}.mp3`)).toBe(true);
+    expect(isAudioPath(`audio/${id}.mp3/../x`)).toBe(false);
+  });
+
+  it("finds every media path inside a text", () => {
+    const json = JSON.stringify({ images: [`images/${id}.png`], music: { path: `audio/${id}.mp3` }, other: "images/nope.webp" });
+    expect(findMediaPaths(json)).toEqual([`images/${id}.png`, `audio/${id}.mp3`]);
+    expect(findMediaPaths("{}")).toEqual([]);
   });
 });

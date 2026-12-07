@@ -31,8 +31,9 @@ export async function GET(request: Request, { params }: RouteContext<"/media/[..
     "Cache-Control": IMMUTABLE,
     "Accept-Ranges": "bytes",
     "Content-Disposition": "inline",
-    // Even if a file slipped past the content check, it can't run scripts in the app's origin.
-    "Content-Security-Policy": "default-src 'none'; sandbox",
+    // Even if a file slipped past the content check, it can't run scripts in the app's origin. `next.config.ts` sends
+    // the same policy (`MEDIA_CSP`) for `/media/*`, which wins over this one; this copy covers the handler on its own.
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
   });
 
   const range = parseByteRange(request.headers.get("range"), object.bytes);

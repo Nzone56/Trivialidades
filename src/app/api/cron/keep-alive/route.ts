@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { purgeExpiredAttempts } from "@/features/admin/server/throttle";
+import { sweepOrphanMedia } from "@/features/trivia/server/mediaRefs";
 import { getDb } from "@/shared/lib/db/client";
 import { getServerEnv } from "@/shared/lib/env";
 
@@ -30,6 +31,8 @@ export async function GET(request: Request) {
     await getDb().run(sql`select 1`);
     // Housekeeping on the same daily call: drop throttle rows of visitors who never came back.
     await purgeExpiredAttempts();
+    // ...and files uploaded over a day ago that no trivia uses (replaced or never saved in the builder).
+    await sweepOrphanMedia();
     return Response.json({ ok: true });
   } catch {
     return Response.json({ ok: false }, { status: 503 });

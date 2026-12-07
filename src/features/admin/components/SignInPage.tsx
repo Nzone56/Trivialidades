@@ -1,5 +1,7 @@
 import { ADMIN_COPY } from "../copy";
+import { isDevSignInEnabled } from "../lib/devSignIn";
 
+import { DevSignInButton } from "./DevSignInButton";
 import { SignInForm } from "./SignInForm";
 
 export function SignInPage() {
@@ -10,6 +12,7 @@ export function SignInPage() {
         <p className="text-muted-foreground">{ADMIN_COPY.signIn.lead}</p>
       </header>
       <SignInForm />
+      {isDevSignInEnabled(process.env) && <DevSignInButton />}
     </main>
   );
 }
