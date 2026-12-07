@@ -1,0 +1,125 @@
+# Trivialidades — Product & Technical Plan
+
+Status: approved by the owner (2026-12-06). Source for `/create-issue`.
+
+## 1. Product in one paragraph
+
+One admin (the owner's dad) builds music trivias in a private panel: songs as short audio clips, multiple-choice questions with images, a timer per question, and a fully customized look (intro screen, fonts, colors, backgrounds, sounds, transitions). When a trivia is ready he publishes it and shares the link. Anyone opens it on their phone, signs in with Google or plays as a guest with a nickname, plays at their own pace, and at the end sees their score and the trivia's leaderboard.
+
+## 2. Decisions
+
+| Topic         | Decision                                                                                                                                                                                                                                         |
+| :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Play mode     | Solo, asynchronous, any time. No live mode.                                                                                                                                                                                                      |
+| Creators      | One admin account (`app_metadata.role = 'admin'`), public sign-ups for admins disabled.                                                                                                                                                          |
+| Players       | Google sign-in, or guest with a nickname. Guest identity = Supabase anonymous sign-in, nickname remembered in `localStorage`. A guest can later link Google and keep their scores.                                                 |
+| Question type | Multiple choice, 2–6 options, exactly one correct.                                                                                                                                                                                              |
+| Audio         | Admin uploads any song file; the builder lets him pick the fragment (default 24 s, 5–45 s allowed), and the browser cuts and encodes it to MP3 ~128 kbps (~400 KB) before upload. Only the clip is stored, never the full song. |
+| Leaderboard   | One per trivia, shown only at the end of a play (and on the trivia page). Players can replay as often as they like, but only each player's **first** completed play is ranked; replays show their score without changing the board. |
+| Hosting       | **Vercel Hobby** (native Next.js, free, non-commercial use fits).                                                                                                                                                                                |
+| Database/Auth | **Supabase Free** (Postgres + RLS + Auth with Google + anonymous). Free projects pause after 7 idle days, so a daily Vercel cron pings it (keep-alive).                                                                                          |
+| Media storage | **Cloudflare R2** (10 GB free, egress free). Supabase Free (1 GB storage, ~5 GB egress) and Vercel Blob Hobby (1 GB, 10 GB transfer, hard block when exceeded) are both too small for audio played by many people. All storage goes through one server module so the provider can be swapped. |
+
+Rough capacity on R2 free: a 24 s clip ≈ 400 KB, a question image ≈ 150 KB (WebP 1200 px). 10 GB ≈ 15,000+ questions. Egress is free, so popular trivias cost nothing to serve.
+
+R2 needs a public URL for playback: either the `r2.dev` subdomain (rate-limited, fine to start) or a custom domain on Cloudflare (recommended before sharing widely).
+
+## 3. Customization (what the admin can change)
+
+Everything is optional with sensible defaults, and the builder shows a live preview.
+
+**Trivia basics**
+- Name, description (shown on the trivia page and link previews), cover image, URL slug.
+- Status: borrador / publicada. Duplicate a trivia as a starting point.
+
+**Intro screen**
+- On/off. Duration: 30 s, 60 s or custom (with "Saltar" for players, toggleable).
+- Title, subtitle, up to N images (laid out as a collage/slideshow), optional background music clip.
+- Its own background and entrance animation.
+
+**Theme**
+- Presets (e.g. "Vinilo", "Neón", "Fiesta", "Clásico") as a starting point, then every token editable:
+- Fonts: heading font and body font from a curated list (~12 Google Fonts, loaded on demand).
+- Colors: background, surface/cards, text, accent/primary, answer buttons (one color per option position or one for all), correct, wrong, timer bar, timer warning.
+- Background: solid color, gradient, image (with overlay color and opacity), or animated pattern.
+- Shape: corner roundness, answer layout (2×2 grid or vertical list), option labels (A/B/C/D, numbers, shapes, none).
+
+**Questions** (unlimited; drag to reorder)
+- Prompt text ("¿Qué canción es?"), optional image, audio clip (with fragment picker and waveform).
+- 2–6 options, each with text and optional image; mark the correct one.
+- Timer: per-question override of the trivia default (5–120 s).
+- Points: per-question override of the default, plus optional speed bonus.
+- Audio behavior: autoplay on show, allow replay, show options immediately or after N seconds of listening.
+
+**Sounds**
+- Countdown tick for the last 5 seconds (built-in choices or upload, volume).
+- Correct / wrong / time-up / results sounds (built-ins or upload, each toggleable).
+
+**Flow & transitions**
+- Transition between screens: fade, slide, zoom, flip, curtain, none; speed.
+- Shuffle questions and/or options.
+- After each answer: show right/wrong immediately (with the correct option highlighted) or only at the end.
+- "Prepárate" countdown (3-2-1) before each question, on/off.
+- Outro / results screen: message, image, confetti on/off.
+
+## 4. Screens
+
+Public (Spanish URLs):
+- `/` — published trivias grid (cover, name, number of questions).
+- `/trivias/[slug]` — trivia page: cover, description, "Jugar", top 10 leaderboard. Share-ready OG image.
+- `/trivias/[slug]/jugar` — play flow: identity (Google or nickname) → tap "Comenzar" (unlocks audio on iOS) → intro → questions → results + full leaderboard with the player highlighted.
+
+Admin (`/admin`, noindex):
+- `/admin/ingresar` — email + password sign-in (throttled, generic error).
+- `/admin` — trivias list (draft/published, plays count, duplicate, delete drafts).
+- `/admin/trivias/[id]` — builder with tabs: General · Intro · Tema · Preguntas · Sonidos · Flujo, and a "Vista previa" that plays the trivia without recording a score.
+- `/admin/trivias/[id]/ranking` — leaderboard with the option to remove an entry (offensive nickname).
+
+## 5. Data model (Supabase)
+
+- `trivias`: id, slug (unique), title, description, cover_path, status (`draft`/`published`), `theme` jsonb, `intro` jsonb, `settings` jsonb (default timer, points, speed bonus, shuffle, reveal mode, transitions, sounds), created/updated/published_at.
+- `questions`: id, trivia_id, position, prompt, image_path, audio_path, audio_duration_ms, timer_seconds (null = default), points (null = default), audio settings jsonb.
+- `question_options`: id, question_id, position, label, image_path.
+- `private.correct_options`: question_id → option_id. Not readable by anon or players at all, so the answer never reaches the browser before answering.
+- `media`: id, kind (`audio`/`image`), path, bytes, mime, duration_ms, created_at. Drives the quota guard and orphan cleanup.
+- `plays`: id, trivia_id, user_id (Google or anonymous Supabase user), display_name, started_at, finished_at, score, correct_count, is_ranked (first finished play per user per trivia).
+- `play_answers`: play_id, question_id, option_id (null = time up), is_correct, answered_at, elapsed_ms, points.
+- `leaderboard` view: ranked plays per trivia (score desc, total time asc).
+
+`theme`, `intro` and `settings` are validated with one shared Zod schema (`features/trivia/types/`), used by the builder form, the Server Actions and the player.
+
+## 6. Key technical rules
+
+- **Scoring is server-side.** The player gets questions and options without the answer. `startPlay` creates the play and returns the question set; `answerQuestion` (Server Action / RPC) stores the answer with the server timestamp, checks it against `private.correct_options`, and returns whether it was right (and the correct option, if reveal is immediate). Elapsed time comes from server timestamps, with a small tolerance, so a modified client can't fake speed.
+- **Uploads**: browser → signed PUT URL from a Server Action that re-verifies the admin → R2. Images resized to WebP in the browser; audio cut and encoded to MP3 in the browser (Web Audio API decode + a JS MP3 encoder in a Web Worker). Server confirms size and type, records the `media` row, and refuses past ~80% of the free quota.
+- **Media of drafts** is unguessable (random path), and deleting a question or trivia deletes its media.
+- **Audio on phones**: nothing plays until a user tap ("Comenzar"); one shared `AudioContext` handles clips, countdown and effects; preload the next question's clip during the current one.
+- **Fonts**: the curated list is declared with `next/font` (`preload: false`), and the player applies the trivia's choice through CSS variables, so themes switch without layout shift.
+- **Theme application**: the trivia's theme becomes CSS variables on the play container; components only use those variables.
+- **Animations**: GSAP transition factories in `features/play/animations/`, all with a reduced-motion fallback.
+- **Caching**: published trivia pages and the home are cached (`'use cache'` + tag `trivias`); the builder and the leaderboard after a play are dynamic.
+
+## 7. Phases → issues
+
+1. **[Task] Project foundation** — Tailwind via `@tailwindcss/postcss`, shadcn/ui, Prettier, ESLint import order, Vitest with the 100% gate, folder structure, scripts, `.nvmrc`, `develop` branch, CI green.
+2. **[Task] Supabase & admin auth** — project, clients (`server`/`public`/`browser`/`service`), first migration, admin sign-in with throttle, `proxy.ts`, security headers, keep-alive cron, `.env.template`.
+3. **[Feature] Media storage on R2** — bucket + CORS, signed uploads, `media` table, quota guard, image resize, delete flow.
+4. **[Feature] Trivia builder: content** — trivias CRUD, questions and options, reorder, correct answer, draft/publish validation, duplicate.
+5. **[Feature] Audio clip picker** — waveform, fragment selection (default 24 s), in-browser MP3 encode, preview.
+6. **[Feature] Customization: theme, intro, sounds, flow** — presets, fonts, colors, backgrounds, intro editor, sound choices, transitions, live preview.
+7. **[Feature] Player identity** — Google OAuth, anonymous guest with nickname, linking a guest to Google.
+8. **[Feature] Play flow & server scoring** — intro, timer with last-5 s sound, audio playback, transitions, `startPlay`/`answerQuestion`, results.
+9. **[Feature] Leaderboards & public pages** — home, trivia page, leaderboard view, admin moderation, OG images, sitemap.
+10. **[Task] Deploy to Vercel** — env vars, Google OAuth redirect URLs, R2 custom domain, first release.
+
+Order: 1 → 2 → 3 → (4, 5) → 6 → 7 → 8 → 9 → 10. Issues 4 and 5 can run in parallel.
+
+## 8. Out of scope (for now)
+
+Live/hosted mode, other question types (free text, ordering), multiple creators, comments/likes, monetization, offline play.
+
+## Sources (free-tier limits, checked 2026-12-06)
+
+- Cloudflare R2 pricing: https://developers.cloudflare.com/r2/platform/pricing/
+- Supabase pricing: https://supabase.com/pricing
+- Vercel Blob pricing: https://vercel.com/docs/vercel-blob/usage-and-pricing
