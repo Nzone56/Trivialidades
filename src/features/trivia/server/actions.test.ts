@@ -221,6 +221,54 @@ describe("saveTrivia", () => {
     expect(await db.select().from(media)).toEqual([]);
   });
 
+  it("saves the customization and question overrides, and treats their media as in use", async () => {
+    const background = imagePath();
+    const music = audioPath();
+    const tick = audioPath();
+    const introImages = [imagePath(), imagePath(), imagePath()];
+    await Promise.all([background, music, tick, ...introImages].map((path) => storeMedia(path)));
+    const base = readyDraft();
+    const [first, ...rest] = base.questions;
+    if (!first) throw new Error();
+    const draft = await insertAndSave({
+      ...base,
+      theme: { ...base.theme, preset: "custom", background: { kind: "image", imagePath: background, overlayColor: "#000000", overlayOpacity: 0.5 } },
+      intro: {
+        ...base.intro,
+        enabled: true,
+        title: "Bienvenidos",
+        subtitle: "Diez canciones, un ganador",
+        images: introImages,
+        music: { path: music, durationMs: 20_000 },
+      },
+      settings: { ...base.settings, timerSeconds: 30, sounds: { ...base.settings.sounds, tick: { enabled: true, volume: 0.5, source: { kind: "upload", path: tick } } } },
+      questions: [{ ...first, timerSeconds: 10, points: 500, audio: { autoplay: false, allowReplay: false, optionsDelaySeconds: 5 } }, ...rest],
+    });
+    expect((await loadTriviaDraft(draft.id))?.draft).toEqual(draft);
+
+    // Dropping them from the customization deletes them like any other media.
+    expect(await saveTrivia({ ...draft, theme: base.theme, intro: base.intro, settings: base.settings })).toEqual({ ok: true });
+    expect(await storedPaths()).not.toEqual(expect.arrayContaining([background]));
+    expect((await storedPaths()).some((path) => [music, tick].includes(path))).toBe(false);
+  });
+
+  it("refuses invalid customization on the server, e.g. a 200 s timer", async () => {
+    const draft = await insertAndSave();
+    expect(await saveTrivia({ ...draft, settings: { ...draft.settings, timerSeconds: 200 } })).toEqual({ ok: false, error: errors.timerRange });
+    const [first, ...rest] = draft.questions;
+    if (!first) throw new Error();
+    expect(await saveTrivia({ ...draft, questions: [{ ...first, timerSeconds: 200 }, ...rest] })).toEqual({ ok: false, error: errors.timerRange });
+    expect(await saveTrivia({ ...draft, theme: { ...draft.theme, colors: { ...draft.theme.colors, accent: "red" } } })).toEqual({ ok: false, error: errors.badColor });
+    expect((await loadTriviaDraft(draft.id))?.draft).toEqual(draft);
+  });
+
+  it("refuses customization media that isn't stored", async () => {
+    const draft = await insertAndSave();
+    const missing = imagePath();
+    const theme = { ...draft.theme, background: { kind: "image" as const, imagePath: missing, overlayColor: "#000000", overlayOpacity: 0.3 } };
+    expect(await saveTrivia({ ...draft, theme })).toEqual({ ok: false, error: errors.badMedia });
+  });
+
   it("refuses media that isn't stored (deleted by another tab or the orphan sweep)", async () => {
     const draft = await insertAndSave();
     const missing = imagePath();
@@ -403,8 +451,20 @@ describe("queries", () => {
     expect(published?.questions).toHaveLength(3);
     expect(published?.questions.map((question) => question.id)).toEqual(draft.questions.map((question) => question.id));
     // No field of the public shape carries the correct option.
-    expect(JSON.stringify(published)).not.toMatch(/correct/i);
-    expect(Object.keys(published?.questions[0] ?? {}).sort()).toEqual(["audioDurationMs", "audioPath", "id", "imagePath", "options", "prompt"]);
+    // ("correct" also names a theme color and a sound, so look for answer-key fields, not the word.)
+    expect(JSON.stringify(published)).not.toMatch(/"correctOption|"isCorrect|"answerKey/i);
+    expect(Object.keys(published?.questions[0] ?? {}).sort()).toEqual([
+      "audio",
+      "audioDurationMs",
+      "audioPath",
+      "id",
+      "imagePath",
+      "options",
+      "points",
+      "prompt",
+      "timerSeconds",
+    ]);
+    expect(Object.keys(published?.questions[0]?.options[0] ?? {}).sort()).toEqual(["id", "imagePath", "label"]);
     expect(await getPublishedTrivia("no-existe")).toBeNull();
   });
 

@@ -15,6 +15,7 @@ export const ADMIN_COPY = {
     devSubmit: "Entrar como admin (dev)",
     devError: "No se pudo entrar. Revisa ADMIN_EMAIL y ADMIN_PASSWORD en .env.local y corre npm run db:seed-admin.",
   },
+  brand: "Trivialidades",
   panel: {
     metaTitle: "Panel · Trivialidades",
     title: "Tus trivias",

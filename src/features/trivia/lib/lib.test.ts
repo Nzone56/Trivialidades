@@ -111,6 +111,19 @@ describe("builderReducer", () => {
     expect(question.options).toHaveLength(DEFAULT_OPTION_COUNT);
     expect(question).toMatchObject({ prompt: "", audioPath: null, correctOptionId: null });
     expect(createOption(newId)).toMatchObject({ label: "", imagePath: null });
+    expect(question).toMatchObject({ timerSeconds: null, points: null, audio: { autoplay: true, allowReplay: true, optionsDelaySeconds: 0 } });
+  });
+
+  it("edits the customization and a question's overrides", () => {
+    const question = createQuestion(newId);
+    let state = builderReducer(start(), { type: "addQuestion", question });
+    const theme = { ...state.draft.theme, radius: 4 };
+    state = builderReducer(state, { type: "setCustomization", patch: { theme } });
+    expect(state.draft.theme.radius).toBe(4);
+    expect(state.draft.settings).toEqual(start().draft.settings);
+
+    state = builderReducer(state, { type: "setQuestionSettings", questionId: question.id, patch: { timerSeconds: 45, audio: { ...question.audio, autoplay: false } } });
+    expect(state.draft.questions[0]).toMatchObject({ timerSeconds: 45, points: null, audio: { autoplay: false } });
   });
 
   it("makes the slug follow the title until it is edited by hand", () => {

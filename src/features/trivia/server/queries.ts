@@ -7,6 +7,21 @@ import { requireAdmin } from "@/features/admin/server/auth";
 import { getDb } from "@/shared/lib/db/client";
 import { correctOptions, questionOptions, questions, trivias, type Trivia } from "@/shared/lib/db/schema";
 
+import {
+  DEFAULT_INTRO,
+  DEFAULT_QUESTION_AUDIO,
+  DEFAULT_SETTINGS,
+  DEFAULT_THEME,
+  introSchema,
+  questionAudioSchema,
+  readCustomization,
+  settingsSchema,
+  themeSchema,
+  type Intro,
+  type QuestionAudio,
+  type Settings,
+  type Theme,
+} from "../types/customization";
 import type { TriviaDraft, TriviaListItem, TriviaMeta } from "../types/trivia";
 
 export const TRIVIAS_CACHE_TAG = "trivias";
@@ -39,6 +54,9 @@ export async function loadTriviaDraft(id: string): Promise<{ draft: TriviaDraft;
       slug: row.slug,
       description: row.description,
       coverPath: row.coverPath,
+      theme: readCustomization(themeSchema, row.theme, DEFAULT_THEME),
+      intro: readCustomization(introSchema, row.intro, DEFAULT_INTRO),
+      settings: readCustomization(settingsSchema, row.settings, DEFAULT_SETTINGS),
       questions: questionRows.map((question) => ({
         id: question.id,
         prompt: question.prompt,
@@ -47,6 +65,9 @@ export async function loadTriviaDraft(id: string): Promise<{ draft: TriviaDraft;
         audioDurationMs: question.audioDurationMs,
         options: optionRows.filter((option) => option.questionId === question.id).map((option) => ({ id: option.id, label: option.label, imagePath: option.imagePath })),
         correctOptionId: correctByQuestion.get(question.id) ?? null,
+        timerSeconds: question.timerSeconds,
+        points: question.points,
+        audio: readCustomization(questionAudioSchema, question.audio, DEFAULT_QUESTION_AUDIO),
       })),
     },
   };
@@ -91,6 +112,10 @@ export interface PublicQuestion {
   imagePath: string | null;
   audioPath: string | null;
   audioDurationMs: number | null;
+  /** The question's own timer and points, or null for the trivia's defaults (`settings`). */
+  timerSeconds: number | null;
+  points: number | null;
+  audio: QuestionAudio;
   options: PublicOption[];
 }
 
@@ -100,6 +125,9 @@ export interface PublicTrivia {
   title: string;
   description: string;
   coverPath: string | null;
+  theme: Theme;
+  intro: Intro;
+  settings: Settings;
   questions: PublicQuestion[];
 }
 
@@ -115,7 +143,16 @@ export async function getPublishedTrivia(slug: string): Promise<PublicTrivia | n
 
   const db = getDb();
   const [trivia] = await db
-    .select({ id: trivias.id, slug: trivias.slug, title: trivias.title, description: trivias.description, coverPath: trivias.coverPath })
+    .select({
+      id: trivias.id,
+      slug: trivias.slug,
+      title: trivias.title,
+      description: trivias.description,
+      coverPath: trivias.coverPath,
+      theme: trivias.theme,
+      intro: trivias.intro,
+      settings: trivias.settings,
+    })
     .from(trivias)
     .where(and(eq(trivias.slug, slug), eq(trivias.status, "published")));
   if (!trivia) return null;
@@ -127,6 +164,9 @@ export async function getPublishedTrivia(slug: string): Promise<PublicTrivia | n
       imagePath: questions.imagePath,
       audioPath: questions.audioPath,
       audioDurationMs: questions.audioDurationMs,
+      timerSeconds: questions.timerSeconds,
+      points: questions.points,
+      audio: questions.audio,
     })
     .from(questions)
     .where(eq(questions.triviaId, trivia.id))
@@ -143,8 +183,12 @@ export async function getPublishedTrivia(slug: string): Promise<PublicTrivia | n
 
   return {
     ...trivia,
+    theme: readCustomization(themeSchema, trivia.theme, DEFAULT_THEME),
+    intro: readCustomization(introSchema, trivia.intro, DEFAULT_INTRO),
+    settings: readCustomization(settingsSchema, trivia.settings, DEFAULT_SETTINGS),
     questions: questionRows.map((question) => ({
       ...question,
+      audio: readCustomization(questionAudioSchema, question.audio, DEFAULT_QUESTION_AUDIO),
       options: optionRows.filter((option) => option.questionId === question.id).map(({ id, label, imagePath }) => ({ id, label, imagePath })),
     })),
   };

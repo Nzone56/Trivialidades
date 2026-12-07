@@ -1,3 +1,4 @@
+import { DEFAULT_QUESTION_AUDIO } from "../types/customization";
 import { DEFAULT_OPTION_COUNT, MAX_OPTIONS, MIN_OPTIONS, type OptionDraft, type QuestionDraft, type TriviaDraft } from "../types/trivia";
 
 import { slugify } from "./slug";
@@ -10,6 +11,10 @@ export interface BuilderState {
 
 type GeneralField = "description" | "coverPath";
 type QuestionField = "prompt" | "imagePath";
+/** The trivia-wide customization: look, intro, and game flow (sounds included). */
+export type CustomizationPatch = Partial<Pick<TriviaDraft, "theme" | "intro" | "settings">>;
+/** A question's overrides of the trivia's defaults. */
+export type QuestionSettingsPatch = Partial<Pick<QuestionDraft, "timerSeconds" | "points" | "audio">>;
 
 export type BuilderAction =
   | { type: "setTitle"; title: string }
@@ -24,6 +29,8 @@ export type BuilderAction =
   | { type: "removeOption"; questionId: string; optionId: string }
   | { type: "setOption"; questionId: string; optionId: string; field: "label" | "imagePath"; value: string | null }
   | { type: "setCorrect"; questionId: string; optionId: string }
+  | { type: "setCustomization"; patch: CustomizationPatch }
+  | { type: "setQuestionSettings"; questionId: string; patch: QuestionSettingsPatch }
   | { type: "reset"; state: BuilderState };
 
 /** Moves one item, returning a new array. Out-of-range indexes leave it unchanged. */
@@ -48,6 +55,9 @@ export function createQuestion(newId: () => string): QuestionDraft {
     audioDurationMs: null,
     options: Array.from({ length: DEFAULT_OPTION_COUNT }, () => createOption(newId)),
     correctOptionId: null,
+    timerSeconds: null,
+    points: null,
+    audio: { ...DEFAULT_QUESTION_AUDIO },
   };
 }
 
@@ -114,6 +124,10 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
       return updateQuestion(state, action.questionId, (question) =>
         question.options.some((option) => option.id === action.optionId) ? { ...question, correctOptionId: action.optionId } : question
       );
+    case "setCustomization":
+      return { ...state, draft: { ...draft, ...action.patch } };
+    case "setQuestionSettings":
+      return updateQuestion(state, action.questionId, (question) => ({ ...question, ...action.patch }));
     case "reset":
       return action.state;
   }

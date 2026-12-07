@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { AdminGate } from "@/features/admin/components/AdminGate";
 import { PanelSkeleton } from "@/features/admin/components/PanelSkeleton";
-import { Toaster } from "@/shared/components/ui/sonner";
+import { AppToaster } from "@/shared/components/toaster/AppToaster";
 
 // Every panel page renders only after the server confirms an admin session (CLAUDE.md §3).
 export default function PanelLayout({ children }: LayoutProps<"/admin">) {
@@ -11,7 +11,7 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
       <Suspense fallback={<PanelSkeleton />}>
         <AdminGate>{children}</AdminGate>
       </Suspense>
-      <Toaster position="top-center" richColors closeButton />
+      <AppToaster />
     </>
   );
 }

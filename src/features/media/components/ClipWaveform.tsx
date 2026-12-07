@@ -81,7 +81,7 @@ export function ClipWaveform({ peaks, duration, range, onStartChange }: ClipWave
   return (
     <div
       ref={trackRef}
-      className="relative h-24 w-full cursor-pointer touch-none overflow-hidden rounded-lg bg-muted text-muted-foreground select-none"
+      className="relative h-28 w-full cursor-pointer touch-none overflow-hidden rounded-md bg-card text-muted-foreground ring-1 ring-border select-none"
       onPointerDown={onTrackPointerDown}
     >
       <canvas ref={canvasRef} width={800} height={96} className="size-full" role="img" aria-label={copy.waveform} />
@@ -94,7 +94,7 @@ export function ClipWaveform({ peaks, duration, range, onStartChange }: ClipWave
         aria-valuenow={range.start}
         aria-valuetext={copy.windowValue(formatClipTime(range.start), formatClipTime(range.start + range.length))}
         className={cn(
-          "absolute inset-y-0 cursor-grab rounded-md border-2 border-primary bg-primary/20 outline-none transition-colors active:cursor-grabbing",
+          "absolute inset-y-0 cursor-grab rounded-sm border-2 border-primary bg-primary/20 outline-none transition-colors duration-300 ease-spring active:cursor-grabbing",
           "hover:bg-primary/30 focus-visible:ring-3 focus-visible:ring-ring/50"
         )}
         style={{ left: `${left}%`, width: `${width}%` }}

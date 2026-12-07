@@ -5,7 +5,7 @@ import { resizeImage } from "../lib/resizeImage";
 import { uploadMedia } from "../server/actions";
 import { uploadMediaSchema, type UploadMediaResult } from "../types/upload";
 
-export type MediaUploadRequest = { kind: "image"; file: File } | { kind: "audio"; file: File; durationMs: number };
+export type MediaUploadRequest = { kind: "image"; file: File } | { kind: "audio" | "sound"; file: File; durationMs: number };
 
 /** `preparing`: resizing an image in the browser. `uploading`: the Server Action is storing it. */
 export type MediaUploadStatus = "idle" | "preparing" | "uploading" | "done" | "error";
@@ -47,7 +47,7 @@ export function useMediaUpload() {
       const formData = new FormData();
       formData.append("kind", request.kind);
       formData.append("file", file);
-      if (request.kind === "audio") formData.append("durationMs", String(request.durationMs));
+      if (request.kind !== "image") formData.append("durationMs", String(request.durationMs));
 
       setStatus("uploading");
       try {
