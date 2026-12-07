@@ -20,7 +20,13 @@ describe("serverEnvSchema", () => {
     expect(result.CRON_SECRET).toBeUndefined();
   });
 
+  it("defaults the media budget to 5 GB and reads an override", () => {
+    expect(serverEnvSchema.parse({ ...TEST_ENV, MEDIA_STORAGE_BUDGET_BYTES: "" }).MEDIA_STORAGE_BUDGET_BYTES).toBe(5_000_000_000);
+    expect(serverEnvSchema.parse({ ...TEST_ENV, MEDIA_STORAGE_BUDGET_BYTES: "1000" }).MEDIA_STORAGE_BUDGET_BYTES).toBe(1000);
+  });
+
   it.each([
+    ["a non-numeric media budget", { MEDIA_STORAGE_BUDGET_BYTES: "lots" }],
     ["a missing auth secret", { BETTER_AUTH_SECRET: undefined }],
     ["a short auth secret", { BETTER_AUTH_SECRET: "too-short" }],
     ["a malformed auth URL", { BETTER_AUTH_URL: "not a url" }],
