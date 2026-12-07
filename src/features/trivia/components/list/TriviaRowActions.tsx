@@ -3,12 +3,13 @@
 import { useTransition } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import { toast } from "sonner";
 
+import { PillButton } from "@/shared/components/brand/button/PillButton";
+import { RollText } from "@/shared/components/brand/text/RollText";
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -16,7 +17,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/shared/components/ui/alert-dialog";
-import { Button } from "@/shared/components/ui/button";
 
 import { TRIVIA_COPY } from "../../copy";
 import { triviaBuilderPath } from "../../lib/paths";
@@ -52,33 +52,33 @@ export function TriviaRowActions({ id, title, status }: TriviaRowActionsProps) {
 
   return (
     <div className="relative z-10 flex shrink-0 items-center" role="group" aria-label={copy.actionsFor(title)}>
-      <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={`${copy.duplicate}: ${title}`} disabled={isPending} onClick={duplicate}>
+      <PillButton type="button" variant="ghost" size="icon" aria-label={`${copy.duplicate}: ${title}`} disabled={isPending} onClick={duplicate}>
         <Copy aria-hidden="true" />
-      </Button>
+      </PillButton>
       {status === "draft" && (
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-11 text-destructive hover:bg-muted hover:text-destructive"
-              aria-label={`${copy.delete}: ${title}`}
-              disabled={isPending}
-            >
+            <PillButton type="button" variant="danger-ghost" size="icon" aria-label={`${copy.delete}: ${title}`} disabled={isPending}>
               <Trash2 aria-hidden="true" />
-            </Button>
+            </PillButton>
           </AlertDialogTrigger>
-          <AlertDialogContent>
+          <AlertDialogContent className="gap-8 rounded-xl bg-card p-6 ring-border sm:p-8">
             <AlertDialogHeader>
-              <AlertDialogTitle>{copy.deleteTitle(title)}</AlertDialogTitle>
-              <AlertDialogDescription>{copy.deleteBody}</AlertDialogDescription>
+              <AlertDialogTitle className="font-display text-2xl font-bold tracking-tight text-balance">{copy.deleteTitle(title)}</AlertDialogTitle>
+              <AlertDialogDescription className="text-base">{copy.deleteBody}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel className="h-11">{copy.cancel}</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" className="h-11" onClick={remove}>
-                {copy.delete}
-              </AlertDialogAction>
+              <AlertDialogPrimitive.Cancel asChild>
+                <PillButton variant="outline">
+                  <RollText>{copy.cancel}</RollText>
+                </PillButton>
+              </AlertDialogPrimitive.Cancel>
+              <AlertDialogPrimitive.Action asChild>
+                <PillButton variant="danger" onClick={remove}>
+                  <Trash2 aria-hidden="true" />
+                  <RollText>{copy.delete}</RollText>
+                </PillButton>
+              </AlertDialogPrimitive.Action>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

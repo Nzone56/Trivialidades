@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { Zap } from "lucide-react";
 
-import { Button } from "@/shared/components/ui/button";
+import { PillButton } from "@/shared/components/brand/button/PillButton";
+import { RollText } from "@/shared/components/brand/text/RollText";
 
 import { ADMIN_COPY } from "../copy";
 import { devSignIn } from "../server/actions";
@@ -26,10 +27,10 @@ export function DevSignInButton() {
 
   return (
     <div className="flex flex-col gap-2 border-t border-dashed pt-5">
-      <Button type="button" variant="outline" size="lg" className="h-11" disabled={isPending} onClick={onClick}>
-        <Zap aria-hidden />
-        {copy.devSubmit}
-      </Button>
+      <PillButton type="button" variant="outline" size="lg" className="w-full" disabled={isPending} onClick={onClick}>
+        <Zap aria-hidden="true" />
+        <RollText>{copy.devSubmit}</RollText>
+      </PillButton>
       {failed && (
         <p role="alert" className="text-sm text-destructive">
           {copy.devError}

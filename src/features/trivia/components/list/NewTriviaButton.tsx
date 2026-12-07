@@ -4,7 +4,8 @@ import { useTransition } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/shared/components/ui/button";
+import { PillButton, PillIcon } from "@/shared/components/brand/button/PillButton";
+import { RollText } from "@/shared/components/brand/text/RollText";
 
 import { TRIVIA_COPY } from "../../copy";
 import { createTrivia } from "../../server/actions";
@@ -20,9 +21,11 @@ export function NewTriviaButton() {
     });
 
   return (
-    <Button type="button" className="h-11" disabled={isPending} onClick={create}>
-      <Plus aria-hidden="true" />
-      {isPending ? TRIVIA_COPY.list.creating : TRIVIA_COPY.list.create}
-    </Button>
+    <PillButton type="button" size="lg" className="w-full justify-between sm:w-auto" disabled={isPending} onClick={create}>
+      <RollText>{isPending ? TRIVIA_COPY.list.creating : TRIVIA_COPY.list.create}</RollText>
+      <PillIcon className="group-hover/roll:rotate-90">
+        <Plus />
+      </PillIcon>
+    </PillButton>
   );
 }

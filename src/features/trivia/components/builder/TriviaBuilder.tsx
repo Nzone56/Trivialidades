@@ -7,8 +7,10 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ADMIN_HOME_PATH } from "@/features/admin/lib/paths";
-import { Badge } from "@/shared/components/ui/badge";
-import { Button } from "@/shared/components/ui/button";
+import { PillButton } from "@/shared/components/brand/button/PillButton";
+import { Tag, TagDot } from "@/shared/components/brand/tag/Tag";
+import { RollText } from "@/shared/components/brand/text/RollText";
+import { Reveal } from "@/shared/components/motion/Reveal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 
 import { TRIVIA_COPY } from "../../copy";
@@ -21,6 +23,10 @@ import { GeneralTab } from "./GeneralTab";
 import { QuestionsTab } from "./QuestionsTab";
 
 const copy = TRIVIA_COPY.builder;
+
+// Big display tabs on a line; the active one gets the accent underline.
+const tabTriggerClass =
+  "h-14 flex-none px-0 font-display text-2xl font-bold tracking-tight text-muted-foreground transition-colors duration-300 hover:text-foreground data-active:text-foreground after:h-1 after:rounded-full after:bg-primary sm:text-4xl sm:h-16";
 
 interface TriviaBuilderProps {
   initialDraft: TriviaDraft;
@@ -89,34 +95,47 @@ export function TriviaBuilder({ initialDraft, meta }: TriviaBuilderProps) {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pb-16 sm:px-6">
-      <header className="sticky top-0 z-10 -mx-4 flex flex-col gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="icon" className="size-11 shrink-0">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10 px-4 pb-24 sm:px-8">
+      <header className="sticky top-(--builder-bar-offset) z-20 mt-3 flex flex-col gap-2 rounded-xl bg-card/85 p-2 ring-1 ring-border backdrop-blur-xl lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <PillButton asChild variant="ghost" size="icon" className="shrink-0">
             <Link href={ADMIN_HOME_PATH} aria-label={copy.back}>
               <ArrowLeft aria-hidden="true" />
             </Link>
-          </Button>
-          <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{state.draft.title || TRIVIA_COPY.untitled}</h1>
-          <Badge variant={isPublished ? "default" : "secondary"}>{TRIVIA_COPY.status[meta.status]}</Badge>
+          </PillButton>
+          <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold tracking-tight">{state.draft.title || TRIVIA_COPY.untitled}</h1>
+          {isPublished ? (
+            <Tag variant="accent" className="shrink-0">
+              <TagDot />
+              {TRIVIA_COPY.status.published}
+            </Tag>
+          ) : (
+            <Tag className="shrink-0">{TRIVIA_COPY.status.draft}</Tag>
+          )}
         </div>
         <div className="flex items-center gap-2">
-          <p className="flex-1 text-sm text-muted-foreground" aria-live="polite">
-            {isDirty ? copy.unsaved : ""}
+          <p className="flex-1 pl-2 lg:flex-none" aria-live="polite">
+            {isDirty && (
+              <Tag variant="warning" className="px-2 sm:px-3">
+                <TagDot />
+                {/* Only the pulsing dot on small screens; the words stay for screen readers. */}
+                <span className="sr-only sm:not-sr-only">{copy.unsaved}</span>
+              </Tag>
+            )}
           </p>
-          <Button type="button" variant="outline" className="h-11" disabled={isPending} onClick={onTogglePublished}>
-            {pendingAction === "publish" ? copy.publishing : isPublished ? copy.unpublish : copy.publish}
-          </Button>
-          <Button type="button" className="h-11" disabled={isPending || !isDirty} onClick={onSave}>
-            {pendingAction === "save" ? copy.saving : copy.save}
-          </Button>
+          <PillButton type="button" variant="outline" size="sm" disabled={isPending} onClick={onTogglePublished}>
+            <RollText>{pendingAction === "publish" ? copy.publishing : isPublished ? copy.unpublish : copy.publish}</RollText>
+          </PillButton>
+          <PillButton type="button" size="sm" disabled={isPending || !isDirty} onClick={onSave}>
+            <RollText>{pendingAction === "save" ? copy.saving : copy.save}</RollText>
+          </PillButton>
         </div>
       </header>
 
       {problems.length > 0 && (
-        <section role="alert" className="flex flex-col gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          <p className="font-medium">{copy.problemsTitle}</p>
-          <ul className="list-disc pl-5">
+        <section role="alert" className="flex flex-col gap-3 rounded-xl bg-destructive/10 p-5 text-destructive ring-1 ring-destructive/30">
+          <p className="font-display text-lg font-bold">{copy.problemsTitle}</p>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
             {problems.map((problem) => (
               <li key={problem}>{problem}</li>
             ))}
@@ -124,18 +143,25 @@ export function TriviaBuilder({ initialDraft, meta }: TriviaBuilderProps) {
         </section>
       )}
 
-      <Tabs defaultValue="general" className="gap-6">
-        <TabsList className="grid h-11 w-full grid-cols-2">
-          <TabsTrigger value="general">{copy.tabs.general}</TabsTrigger>
-          <TabsTrigger value="questions">
-            {copy.tabs.questions} ({state.draft.questions.length})
+      <Tabs defaultValue="general" className="gap-10">
+        <TabsList variant="line" className="h-auto w-full justify-start gap-8 rounded-none border-b p-0">
+          <TabsTrigger value="general" className={tabTriggerClass}>
+            {copy.tabs.general}
+          </TabsTrigger>
+          <TabsTrigger value="questions" className={tabTriggerClass}>
+            {copy.tabs.questions}
+            <span className="self-start pt-1 font-mono text-sm font-medium text-primary tabular-nums">({state.draft.questions.length})</span>
           </TabsTrigger>
         </TabsList>
         <TabsContent value="general">
-          <GeneralTab draft={state.draft} isSlugLocked={meta.isSlugLocked} dispatch={dispatch} />
+          <Reveal onScroll={false} stagger={0.05} items=":scope > * > *">
+            <GeneralTab draft={state.draft} isSlugLocked={meta.isSlugLocked} dispatch={dispatch} />
+          </Reveal>
         </TabsContent>
         <TabsContent value="questions">
-          <QuestionsTab questions={state.draft.questions} dispatch={dispatch} />
+          <Reveal onScroll={false} items=":scope > * > *">
+            <QuestionsTab questions={state.draft.questions} dispatch={dispatch} />
+          </Reveal>
         </TabsContent>
       </Tabs>
     </main>

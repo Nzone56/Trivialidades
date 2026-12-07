@@ -3,7 +3,9 @@
 import { useId, useMemo, useState, type ChangeEvent } from "react";
 import { Music, Pause, Play } from "lucide-react";
 
-import { Button } from "@/shared/components/ui/button";
+import { PillButton } from "@/shared/components/brand/button/PillButton";
+import { fieldLabelClass, fieldVariants } from "@/shared/components/brand/field/fieldVariants";
+import { RollText } from "@/shared/components/brand/text/RollText";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Switch } from "@/shared/components/ui/switch";
@@ -61,7 +63,7 @@ function SecondsInput({ id, min, max, value, onCommit }: SecondsInputProps) {
       step={0.1}
       min={min}
       max={max}
-      className="h-11"
+      className={fieldVariants({ className: "font-mono tabular-nums" })}
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
@@ -154,14 +156,14 @@ export function AudioClipPicker({ onPicked, onCancel }: AudioClipPickerProps) {
   const end = range.start + range.length;
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border p-4">
+    <div className="flex flex-col gap-5 rounded-lg bg-background p-4 ring-1 ring-border sm:p-6">
       <div className="flex flex-col gap-2">
-        <Button asChild variant={song ? "outline" : "default"} className="h-11 w-full sm:w-fit" aria-disabled={isBusy || undefined}>
+        <PillButton asChild variant={song ? "outline" : "accent"} className="w-full sm:w-fit" aria-disabled={isBusy || undefined}>
           <label htmlFor={inputId}>
             <Music aria-hidden="true" />
-            {song ? copy.otherSong : copy.chooseSong}
+            <RollText>{song ? copy.otherSong : copy.chooseSong}</RollText>
           </label>
-        </Button>
+        </PillButton>
         <input id={inputId} type="file" accept={SONG_ACCEPT} className="sr-only" disabled={isBusy} onChange={onFile} />
         {!song && <p className="text-sm text-muted-foreground">{copy.songHint}</p>}
       </div>
@@ -175,11 +177,15 @@ export function AudioClipPicker({ onPicked, onCancel }: AudioClipPickerProps) {
       {song && (
         <>
           <ClipWaveform peaks={peaks} duration={song.duration} range={range} onStartChange={(start) => update({ start })} />
-          <p className="text-sm text-muted-foreground tabular-nums">{copy.summary(formatClipTime(range.start), formatClipTime(end), range.length.toFixed(1))}</p>
+          <p className="font-mono text-sm text-muted-foreground tabular-nums">
+            {copy.summary(formatClipTime(range.start), formatClipTime(end), range.length.toFixed(1))}
+          </p>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`${inputId}-start`}>{copy.start}</Label>
+              <Label htmlFor={`${inputId}-start`} className={fieldLabelClass}>
+                {copy.start}
+              </Label>
               <SecondsInput
                 key={`start-${range.start}`}
                 id={`${inputId}-start`}
@@ -190,7 +196,9 @@ export function AudioClipPicker({ onPicked, onCancel }: AudioClipPickerProps) {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`${inputId}-length`}>{copy.length}</Label>
+              <Label htmlFor={`${inputId}-length`} className={fieldLabelClass}>
+                {copy.length}
+              </Label>
               <SecondsInput
                 key={`length-${range.length}`}
                 id={`${inputId}-length`}
@@ -218,26 +226,26 @@ export function AudioClipPicker({ onPicked, onCancel }: AudioClipPickerProps) {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Button type="button" variant="outline" className="h-11" disabled={isBusy} onClick={() => (preview.isPlaying ? preview.stop() : preview.play(range, fade))}>
+            <PillButton type="button" variant="outline" disabled={isBusy} onClick={() => (preview.isPlaying ? preview.stop() : preview.play(range, fade))}>
               {preview.isPlaying ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-              {preview.isPlaying ? copy.stop : copy.play}
-            </Button>
-            <Button type="button" className="h-11" disabled={isBusy} onClick={pickFragment}>
-              {copy.use}
-            </Button>
+              <RollText>{preview.isPlaying ? copy.stop : copy.play}</RollText>
+            </PillButton>
+            <PillButton type="button" disabled={isBusy} onClick={pickFragment}>
+              <RollText>{copy.use}</RollText>
+            </PillButton>
             {onCancel && (
-              <Button type="button" variant="ghost" className="h-11" disabled={isBusy} onClick={onCancel}>
-                {copy.cancel}
-              </Button>
+              <PillButton type="button" variant="ghost" disabled={isBusy} onClick={onCancel}>
+                <RollText>{copy.cancel}</RollText>
+              </PillButton>
             )}
           </div>
         </>
       )}
 
       {!song && onCancel && (
-        <Button type="button" variant="ghost" className="h-11 w-full sm:w-fit" disabled={isBusy} onClick={onCancel}>
-          {copy.cancel}
-        </Button>
+        <PillButton type="button" variant="ghost" className="w-full sm:w-fit" disabled={isBusy} onClick={onCancel}>
+          <RollText>{copy.cancel}</RollText>
+        </PillButton>
       )}
 
       {(encoder.isEncoding || uploader.status === "uploading") && (
@@ -248,7 +256,7 @@ export function AudioClipPicker({ onPicked, onCancel }: AudioClipPickerProps) {
       )}
 
       {shownError && (
-        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p role="alert" className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {shownError}
         </p>
       )}
