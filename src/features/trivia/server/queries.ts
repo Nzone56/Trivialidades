@@ -143,6 +143,44 @@ export async function getPublishedTrivia(slug: string): Promise<PublicTrivia | n
   return readPublishedTrivia(eq(trivias.slug, slug));
 }
 
+/** A published trivia as the home grid and the sitemap list it. */
+export interface PublishedTriviaCard {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  coverPath: string | null;
+  questionCount: number;
+  publishedAt: Date | null;
+  updatedAt: Date;
+}
+
+/**
+ * Public: every published trivia, newest first, for the home grid and the sitemap. Drafts never appear. Cached; every
+ * trivia write (publishing and unpublishing included) refreshes it with `updateTag(TRIVIAS_CACHE_TAG)`.
+ */
+export async function getPublishedTrivias(): Promise<PublishedTriviaCard[]> {
+  "use cache";
+  cacheTag(TRIVIAS_CACHE_TAG);
+  cacheLife("days");
+  return getDb()
+    .select({
+      id: trivias.id,
+      slug: trivias.slug,
+      title: trivias.title,
+      description: trivias.description,
+      coverPath: trivias.coverPath,
+      questionCount: count(questions.id),
+      publishedAt: trivias.publishedAt,
+      updatedAt: trivias.updatedAt,
+    })
+    .from(trivias)
+    .leftJoin(questions, eq(questions.triviaId, trivias.id))
+    .where(eq(trivias.status, "published"))
+    .groupBy(trivias.id)
+    .orderBy(desc(trivias.publishedAt), desc(trivias.updatedAt));
+}
+
 /**
  * Uncached: a published trivia by id, for the play actions, which must see the trivia as it is now (it may have been
  * unpublished a moment ago). Same shape and rules as `getPublishedTrivia`: never the answer key.

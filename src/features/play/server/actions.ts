@@ -3,7 +3,10 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq, isNull, lte } from "drizzle-orm";
+import { updateTag } from "next/cache";
 
+import { readResultsLeaderboard } from "@/features/leaderboard/server/queries";
+import { leaderboardTag } from "@/features/leaderboard/server/tags";
 import { getPlayer } from "@/features/players/server/identity";
 import { loadPublishedTriviaById, type PublicQuestion, type PublicTrivia } from "@/features/trivia/server/queries";
 import { getDb } from "@/shared/lib/db/client";
@@ -230,7 +233,7 @@ export async function answerQuestion(input: unknown): Promise<PlayActionResult<{
 }
 
 async function resultOf(play: Play, answerRows: PlayAnswer[], questionCount: number): Promise<PlayResult> {
-  const key = await readCorrectOptions(answerRows.map((row) => row.questionId));
+  const [key, board] = await Promise.all([readCorrectOptions(answerRows.map((row) => row.questionId)), readResultsLeaderboard(play.triviaId, play.userId)]);
   return {
     score: play.score,
     correctCount: play.correctCount,
@@ -244,6 +247,7 @@ async function resultOf(play: Play, answerRows: PlayAnswer[], questionCount: num
       isCorrect: row.isCorrect,
       points: row.points,
     })),
+    leaderboard: board,
   };
 }
 
@@ -276,6 +280,8 @@ export async function finishPlay(input: unknown): Promise<PlayActionResult<{ res
       .returning();
     const [current] = finished ? [finished] : await getDb().select().from(plays).where(eq(plays.id, play.id));
     if (!current) return fail();
+    // A new ranked score changes the board: refresh the trivia page's top right away.
+    if (finished?.isRanked) updateTag(leaderboardTag(finished.triviaId));
     return { ok: true, result: await resultOf(current, ordered, questions.length) };
   } catch {
     return fail();

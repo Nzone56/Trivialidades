@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { ResultsLeaderboard } from "@/features/leaderboard/types/leaderboard";
 import type { PublicQuestion } from "@/features/trivia/server/queries";
 
 /** Server Action inputs. The browser only ever sends ids: never a time, a score or an answer key. */
@@ -51,6 +52,8 @@ export interface PlayResult {
   /** False for a replay: the player's ranked score stays their first play's. */
   isRanked: boolean;
   review: ReviewItem[];
+  /** The trivia's leaderboard after this play, the player's ranked entry marked. Null in the admin's preview. */
+  leaderboard: ResultsLeaderboard | null;
 }
 
 export type PlayActionResult<T> = ({ ok: true } & T) | { ok: false; error: string };

@@ -61,7 +61,7 @@ describe("playReducer", () => {
     expect(isLastQuestion(state)).toBe(true);
     state = run(state, { type: "next" });
     expect(state.phase).toBe("finishing");
-    const result = { score: 1200, correctCount: 1, questionCount: 2, totalMs: 1, isRanked: true, review: [] };
+    const result = { score: 1200, correctCount: 1, questionCount: 2, totalMs: 1, isRanked: true, review: [], leaderboard: null };
     state = run(state, { type: "finish" }, { type: "finished", result });
     expect(state).toMatchObject({ phase: "results", result });
     expect(isInProgress(state)).toBe(false);
@@ -112,7 +112,7 @@ describe("playReducer", () => {
       { type: "finish" },
       { type: "started", play: play() },
       { type: "answered", outcome: { questionId: "q1", optionId: null, timedOut: true } },
-      { type: "finished", result: { score: 0, correctCount: 0, questionCount: 0, totalMs: 0, isRanked: false, review: [] } },
+      { type: "finished", result: { score: 0, correctCount: 0, questionCount: 0, totalMs: 0, isRanked: false, review: [], leaderboard: null } },
     ] satisfies PlayEvent[]) {
       expect(playReducer(state, event)).toBe(state);
     }

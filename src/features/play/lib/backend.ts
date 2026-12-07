@@ -70,6 +70,7 @@ export function createPreviewBackend(trivia: PublicTrivia, answerKey: ReadonlyMa
           questionCount: questions.length,
           isRanked: false,
           review: answers.map(({ questionId, optionId, correctOptionId, isCorrect, points }) => ({ questionId, optionId, correctOptionId, isCorrect, points })),
+          leaderboard: null,
         },
       };
     },
