@@ -1,0 +1,11 @@
+# Keep LF everywhere (Prettier enforces endOfLine: lf; avoids CRLF on Windows checkouts)
+* text=auto eol=lf
+
+# Binary assets
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.ico binary
