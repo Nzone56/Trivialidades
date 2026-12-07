@@ -15,19 +15,20 @@ This document is the source of truth for AI instructions and developer standards
 - **Animation:** GSAP + `@gsap/react` (`useGSAP`), imported only from `@/shared/lib/gsap`, for entrance, scroll and sequenced motion. Looping decorative motion is pure CSS so shared visual components stay server-compatible.
 - **Icons:** Lucide React
 - **Validation:** Zod + React Hook Form
-- **Backend:** Supabase Free (Postgres + RLS, Auth with Google + anonymous sign-ins) via `@supabase/ssr`. Free projects pause after 7 idle days: a daily Vercel cron keeps it awake.
+- **Database:** Turso Free (libSQL/SQLite, 5 GB, its own account) through `@libsql/client` and Drizzle ORM. Not Supabase: the owner's Supabase free quota is reserved for another project. A daily Vercel cron touches the database so an idle free database is never archived. Locally, `DATABASE_URL=file:local.db` needs no account.
+- **Auth:** Better Auth (Drizzle adapter): admin email + password now, Google and anonymous guests for players (#7).
 - **Media storage:** Cloudflare R2 (S3-compatible, free egress) for audio clips and images, reached only through one server module so the provider can be swapped.
 - **Hosting:** Vercel Hobby.
-- **Testing:** Vitest + React Testing Library (jsdom, globals). No `@vitejs/plugin-react`: Vite's oxc transform handles TSX. Lint rules for tests come from `@vitest/eslint-plugin` (the old `eslint-plugin-vitest` doesn't support ESLint 10), which is why TypeScript is pinned to `~6.0` (typescript-eslint supports up to 6.0).
+- **Testing:** Vitest + React Testing Library (jsdom by default, `// @vitest-environment node` for server modules, globals). No `@vitejs/plugin-react`: Vite's oxc transform handles TSX. Lint rules for tests come from `@vitest/eslint-plugin` (the old `eslint-plugin-vitest` doesn't support ESLint 10), which is why TypeScript is pinned to `~6.0` (typescript-eslint supports up to 6.0).
 
 ## 2. Architectural Guidelines
 
 - **Server-First:** Default to React Server Components (RSC). Use `'use client'` only for interactivity (forms, the trivia builder, the audio player, the play screen, anything DOM-bound).
-- **Data Fetching:** Public reads are cached functions using `'use cache'` + `cacheTag(...)` + `cacheLife(...)`. A cached function cannot read cookies, so it must use the cookie-less Supabase client (publishable key, anon role). Owner reads are dynamic and use the cookie-bound server client. Never load initial data from a client `useEffect`.
+- **Data Fetching:** The database is reached only from `server-only` modules (`shared/lib/db`, `features/*/server`). Public reads are cached functions using `'use cache'` + `cacheTag(...)` + `cacheLife(...)`; they never read cookies or headers, and they filter to published rows themselves (there is no RLS to do it for them). Owner reads are dynamic and resolve the admin first. Never load initial data from a client `useEffect`.
 - **Mutations:** Writes go through Server Actions in `features/<feature>/server/actions.ts`. Every action:
   1. Validates its input with the same Zod schema the form uses.
   2. Re-verifies the user and their permission on the server (never trust the client).
-  3. Writes through the cookie-bound client so RLS applies.
+  3. Writes only rows that user may write (the action is the authorization layer: SQLite has no RLS).
   4. Calls `updateTag(FEATURE_CACHE_TAG)` so the change shows immediately.
 
   Route Handlers are only for non-UI endpoints (crons, beacons, webhooks).
@@ -42,9 +43,9 @@ This document is the source of truth for AI instructions and developer standards
     - `types/`: feature-specific interfaces and Zod schemas.
     - `animations/`: GSAP timeline factories. Optional. Each file exports pure functions that take DOM targets and return a timeline. Components own the refs and the `useGSAP` call, and skip the animation when `prefers-reduced-motion: reduce` matches.
     - `copy.ts`: the feature's user-facing Spanish strings.
-  - `src/shared`: cross-feature primitives. `shared/components/ui` holds the shadcn base components (generated with `npx shadcn add`, do not edit). `shared/components` holds other cross-feature components. `shared/providers` holds context providers. `shared/lib` holds `cn()`, formatters, and `supabase/{server,public,browser}.ts` (`public` is the cookie-less client).
+  - `src/shared`: cross-feature primitives. `shared/components/ui` holds the shadcn base components (generated with `npx shadcn add`, do not edit). `shared/components` holds other cross-feature components. `shared/providers` holds context providers. `shared/lib` holds `cn()`, formatters, `db/` (the libSQL client, Drizzle schema and `env`) and `auth/` (the Better Auth instance).
   - Import aliases: `@/*` → `src/*`, `@features/*`, `@shared/*`. ESLint enforces `import/order`, so run `npx eslint --fix` instead of reordering imports by hand.
-  - `supabase/migrations`: schema, RLS policies, and storage policies as SQL. Never change the schema from the dashboard only.
+  - `drizzle/`: SQL migrations generated by `npm run db:generate` from the Drizzle schema, applied with `npm run db:migrate`. Never change the schema from the Turso dashboard or shell only.
 
 ### 2.1 Feature Patterns
 
@@ -60,15 +61,16 @@ Apply these to every feature unless there is a specific reason not to.
 - **Skeletons mirror real layout 1:1.** Same containers, widths, and `min-h`, to avoid layout shift.
 - **CSS variables for layout offsets.** Sticky stacks compose into one variable in `globals.css`, used via `top-(--var)` / `scroll-mt-(--var)`.
 
-## 3. Supabase & Security
+## 3. Data & Security
 
-- **RLS on every table, in the same migration that creates it.** Anonymous users can only `select` published rows (`is_published = true`, or the table's equivalent). Content writes are admin-only. Players (Google or anonymous Supabase users) write only their own plays and answers, through Server Actions that validate them.
-- **Admin check:** the admin is the user whose `app_metadata.role = 'admin'`. Policies check `auth.jwt() -> 'app_metadata' ->> 'role'`, never `user_metadata` (users can edit it).
-- **Auth on the server:** authorization uses `supabase.auth.getUser()`, which also rejects signed-out or revoked sessions before the JWT expires (never just `getSession()`). It runs in the panel layout's gate, in every protected query and in every Server Action. `proxy.ts` only refreshes the session; it is not the authorization layer.
-- **Session cookies:** `HttpOnly`, `Secure` in production, `SameSite=Strict`, scoped as narrowly as the routes allow. Sign-in is a Server Action (so cookies can be HttpOnly) with one generic error for every failure, throttled per visitor. Sign-out revokes the session everywhere (`scope: "global"`).
-- **Secrets:** `SUPABASE_SECRET_KEY` is used only in `server-only` modules (`shared/lib/supabase/service.ts`), and only where RLS genuinely can't apply. It never gets a `NEXT_PUBLIC_` prefix.
+- **No database access from the browser.** The browser never holds a database URL or token. Every read and write goes through a `server-only` module, so the server code is the whole authorization layer: there is no RLS behind it.
+- **Visibility rules live in one place per feature.** Public queries filter to published rows (`status = 'published'`, including through the parent row, so questions of a draft never leak). Content writes are admin-only. Players (Google or anonymous guests) write only their own plays and answers, through Server Actions that validate them.
+- **Admin check:** the admin is the user whose `user.role = 'admin'`. The column is a Better Auth additional field with `input: false`, so no sign-up or profile update can set it; only the seed script (`npm run db:seed-admin`) does.
+- **Auth on the server:** authorization uses `auth.api.getSession({ headers })` with the cookie cache off, so every check hits the `session` table and a revoked session fails at once. Resolve the admin with `requireAdmin()` / `getAdmin()` (`features/admin/server/auth.ts`) in the panel layout's gate, in every protected query and in every Server Action. `proxy.ts` only checks that a session cookie exists; it is not the authorization layer.
+- **Session cookies:** `HttpOnly`, `Secure` in production, `SameSite=Strict`, scoped as narrowly as the routes allow. Sign-in is a Server Action (so cookies can be HttpOnly) with one generic error for every failure, throttled per visitor. Sign-out revokes every session of the user.
+- **Secrets:** `DATABASE_AUTH_TOKEN` and `BETTER_AUTH_SECRET` are read only in `server-only` modules and never get a `NEXT_PUBLIC_` prefix. Throttle keys store an HMAC-SHA256 of the IP (IPv6 by its /64) keyed by `BETTER_AUTH_SECRET`, never the IP or a plain hash; sessions don't record IPs (`disableIpTracking`). Admin sign-in has a per-visitor limit and a global cap.
 - **Security headers** live in `next.config.ts` (frame-ancestors/X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS, `poweredByHeader: false`).
-- **Storage:** every bucket has explicit policies, MIME-type and size limits set on the bucket. Public-read buckets allow owner-only writes. Browser uploads go through signed upload URLs handed out by a Server Action; no browser code reads the session. Images are resized/converted to WebP in the browser before upload (no paid transformations); audio is cut and encoded to MP3 in the browser. A quota guard refuses uploads past ~80% of the free storage.
+- **Storage (R2):** MIME-type and size limits are enforced server-side when the upload URL is signed and again when it is confirmed. Only the admin gets upload URLs. Browser uploads go through signed upload URLs handed out by a Server Action; no browser code reads the session. Images are resized/converted to WebP in the browser before upload (no paid transformations); audio is cut and encoded to MP3 in the browser. A quota guard refuses uploads past ~80% of the free storage.
 
 ## 4. Domain Logic — **TBD**
 
@@ -76,10 +78,10 @@ The full plan (customization list, screens, data model, phases) is `docs/plan.md
 
 - **Play mode:** solo and asynchronous. Anyone with the link plays a published trivia at their own pace. No live/hosted mode.
 - **Creators:** one admin account. **Players:** Google sign-in or a guest nickname (remembered in `localStorage`).
-- **Questions:** multiple choice only (for now). The correct option lives in `private.correct_options` and never reaches the browser before the player answers. **Scoring is server-side**, with server timestamps.
+- **Questions:** multiple choice only (for now). The correct option lives in its own `correct_options` table, read only by the scoring module, and never reaches the browser before the player answers. **Scoring is server-side**, with server timestamps.
 - **Audio:** the admin uploads music; only a short clip (~24 s) is stored, cut in the browser. No YouTube/Spotify embeds.
 - **Leaderboard:** one per trivia, shown at the end of a play. Players may replay, but only their first completed play is ranked (`plays.is_ranked`).
-- **Guests** are Supabase anonymous users, so linking Google later keeps their plays. **Audio clips** default to 24 s (5–45 s allowed).
+- **Guests** are Better Auth anonymous users, so linking Google later keeps their plays. **Audio clips** default to 24 s (5–45 s allowed).
 - **Customization is data:** a trivia's `theme`, `intro` and `settings` are JSON validated by one shared Zod schema, applied by the player as CSS variables.
 
 ## 5. Locale
@@ -110,7 +112,7 @@ The full plan (customization list, screens, data model, phases) is `docs/plan.md
 
 ## 8. Coding Standards
 
-- **TypeScript:** no `any`. Use `unknown` only at trust boundaries (form input, JSON, Supabase errors), and narrow it right away with Zod. Generate DB types with `supabase gen types` and derive domain types from them.
+- **TypeScript:** no `any`. Use `unknown` only at trust boundaries (form input, JSON, auth/database errors), and narrow it right away with Zod. DB types come from the Drizzle schema (`$inferSelect` / `$inferInsert`); derive domain types from them.
 - **Naming:**
   - Components: PascalCase (`TriviaCard.tsx`)
   - Hooks: camelCase (`useAudioPlayer.ts`)
@@ -122,15 +124,14 @@ The full plan (customization list, screens, data model, phases) is `docs/plan.md
 
 ## 9. Testing & CI
 
-- **100% coverage is mandatory.** `vitest.config.mts` enforces 100% lines, branches, functions, and statements, and CI fails below that. Never lower the thresholds, and never add `/* v8 ignore */` comments to dodge them. Write the missing test instead.
-- **Every change ships with its tests, in the same change.** New file means a new `*.test.ts(x)` next to it. New variant, prop, or branch means a test that exercises it (`it.each` over variants is the usual pattern).
-- **Allowed coverage exclusions** are only the ones listed in `vitest.config.mts` (test files, `src/test/`, `.d.ts`, shadcn-generated `shared/components/ui/`, `app/layout.tsx`, `app/fonts.ts`). Adding an exclusion needs a written reason in the config and must be the last resort.
+- **Test the core, not everything.** There is no coverage threshold (owner decision, 2026-12-06). Tests are required, in the same change, for core logic: `lib/` helpers (scoring, derivations, reducers), Zod schemas, `server/` modules (Server Actions, auth checks, throttles, queries with visibility rules) and Route Handlers. Their branches that guard security or scoring each get a test. UI components, pages, layouts and config get a test only when they hold behavior worth guarding (a form's error state, a gate); presentational markup needs none.
+- **Coverage is a report, not a gate.** `npm run test:coverage` prints it so gaps in core modules are visible; read it for the files you touched.
 - **Design code for testability.** Keep logic in pure `lib/` functions and animation factories that take explicit inputs, and read browser APIs (media, `matchMedia`, storage) through small helpers that tests can stub with `vi.stubGlobal`.
 - **What tests assert:** behavior and accessibility (roles, names, attributes, rendered content, called-with) over implementation details. Mock module boundaries (`vi.mock`) for side effects, and test factories separately.
-- **Scripts.** `npm run test` runs the whole suite once. `npm run test:coverage` runs it with coverage and enforces the 100% gate (CI uses this one). `npm run test:affected` (`vitest run --since-last-run`) runs only tests that loaded a file modified since their last run, plus any that failed last time.
+- **Scripts.** `npm run test` runs the whole suite once. `npm run test:coverage` runs it with a coverage report (CI uses this one). `npm run test:affected` (`vitest run --since-last-run`) runs only tests that loaded a file modified since their last run, plus any that failed last time.
 - **After each individual code change:** run `npm run test:affected` and fix every failure before moving on. Never skip a test or weaken an assertion to make it pass.
-- **Run the full suite instead** when finishing a feature; when changing shared utilities, auth, providers, Supabase clients, the database schema, test infrastructure or dependencies; and whenever you are unsure the affected selection is complete. `test:affected` misses files no test loaded last time and config/setup changes.
-- **Before calling a significant task done:** run the full suite with coverage and confirm 100%, then typecheck and lint. Report exactly which commands ran. Never say the full suite passed when only `test:affected` ran.
+- **Run the full suite instead** when finishing a feature; when changing shared utilities, auth, providers, the database client, the database schema, test infrastructure or dependencies; and whenever you are unsure the affected selection is complete. `test:affected` misses files no test loaded last time and config/setup changes.
+- **Before calling a significant task done:** run the full suite with coverage and check the core modules you touched are covered, then typecheck and lint. Report exactly which commands ran. Never say the full suite passed when only `test:affected` ran.
 - **CI pipeline** (`.github/workflows/ci.yml`, on every PR and on push to `develop`/`main`) runs `npm ci` → `format:check` → `lint` → `typecheck` (`next typegen && tsc`) → `test:coverage` → `build`. Run the same steps locally before pushing:
 
   ```bash
@@ -147,7 +148,7 @@ The full plan (customization list, screens, data model, phases) is `docs/plan.md
 - **Ask before any git write (AI agents).** Never commit, push, or open a PR (including through `/open-pr` or `/release`) without the owner's explicit permission in chat, given for that specific action. Prepare the change, run the local gate, then stop and ask.
 - **No AI co-author lines.** Commit messages and PR descriptions never include `Co-Authored-By:` trailers or "Generated with" attributions.
 - **Safety:** never hardcode API keys or database strings. Use `.env.local`, and keep `.env.template` up to date when adding a variable.
-- **Migrations:** every schema change is a new file in `supabase/migrations/`, including its RLS policies. Regenerate the DB types in the same change.
+- **Migrations:** every schema change edits the Drizzle schema and adds the migration `npm run db:generate` writes to `drizzle/`, in the same change. Never edit a migration that has been merged.
 
 ### 10.1 How Claude and the user split the work
 

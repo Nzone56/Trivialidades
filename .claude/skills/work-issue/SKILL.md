@@ -36,7 +36,7 @@ Ship one issue as one PR, from a session that remembers nothing. The issue is th
 5. **Plan**: turn the issue's Tasks into the session's task list, in a buildable order (schema and types → `lib/` and `server/` → components → docs), plus a last "Run the full gate" step.
 
 6. **Build**, one task at a time:
-   - Follow CLAUDE.md: server-first, `features/<feature>/` layout, pure helpers in `lib/`, Spanish copy in `copy.ts`, shared visual components before new markup, mobile first, Zod-validated Server Actions that re-check the user and call `updateTag(...)`, migrations with their RLS plus regenerated types.
+   - Follow CLAUDE.md: server-first, `features/<feature>/` layout, pure helpers in `lib/`, Spanish copy in `copy.ts`, shared visual components before new markup, mobile first, Zod-validated Server Actions that re-check the user and call `updateTag(...)`, schema changes with their generated Drizzle migration, and visibility rules enforced in the server queries (there is no RLS).
    - Read the relevant guide in `node_modules/next/dist/docs/` before using a Next API (AGENTS.md).
    - After each change: write its tests, run `npm run test:affected`, fix every failure before moving on.
    - When a task is done, tick it on the issue: edit the body's checkbox (`gh issue view <n> --json body`, flip `- [ ]` to `- [x]`, `gh issue edit <n> --body-file <scratchpad file>`).
@@ -49,7 +49,7 @@ Ship one issue as one PR, from a session that remembers nothing. The issue is th
    npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build
    ```
 
-   Coverage must stay at 100% on lines, branches, functions and statements. Never weaken a test, a threshold or the gate.
+   Core logic the issue touched (CLAUDE.md §9: `lib/`, schemas, `server/`, Route Handlers) must have tests; coverage is a report, not a threshold. Never weaken a test or the gate.
 
 8. **Ask before committing** (CLAUDE.md §10): show the commit message (Conventional Commits, no co-author line) and the files, and wait for the owner's OK.
 

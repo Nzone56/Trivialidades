@@ -24,7 +24,7 @@ Open a PR whose body a reviewer can scan in under 30 seconds. Optimise for **sig
    npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build
    ```
 
-   If anything fails — especially the **100% coverage** threshold — stop, report what failed, and fix it (add the missing tests) before opening the PR. Never lower thresholds or add coverage exclusions to get green.
+   If anything fails, stop, report what failed, and fix it before opening the PR. Check that the core modules the branch touched (CLAUDE.md §9) have tests. Never skip a test or weaken an assertion to get green.
 
    If `package.json` or `package-lock.json` changed on the branch, check the lockfile with the npm version CI uses (the one bundled with the Node in `.nvmrc`; the CI log's "Use Node" step prints it): `npx -y npm@<ci-version> ci --dry-run`. An older local npm writes lockfiles that newer npm rejects with `EUSAGE … not in sync`. Fix it with `npx -y npm@<ci-version> install --package-lock-only` and commit the lockfile.
 
