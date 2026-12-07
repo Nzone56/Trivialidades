@@ -17,6 +17,8 @@ export const serverEnvSchema = z
     BETTER_AUTH_URL: z.url(),
     // Protects the keep-alive cron. Optional so local dev works; the route refuses every call without it.
     CRON_SECRET: optionalSecret(16),
+    // Bytes of media the database may hold. Uploads are refused past 80% of it. Default: Turso Free's 5 GB.
+    MEDIA_STORAGE_BUDGET_BYTES: z.preprocess((value) => (value === "" ? undefined : value), z.coerce.number().int().positive().default(5_000_000_000)),
   })
   .refine((env) => env.DATABASE_URL.startsWith("file:") || Boolean(env.DATABASE_AUTH_TOKEN), {
     message: "DATABASE_AUTH_TOKEN is required for a remote database",

@@ -18,11 +18,11 @@ One admin (the owner's dad) builds music trivias in a private panel: songs as sh
 | Leaderboard   | One per trivia, shown only at the end of a play (and on the trivia page). Players can replay as often as they like, but only each player's **first** completed play is ranked; replays show their score without changing the board.                                                                                                                                                                                                                                                                               |
 | Hosting       | **Vercel Hobby** (native Next.js, free, non-commercial use fits).                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Database/Auth | **Turso Free** (libSQL/SQLite: 100 DBs, 5 GB, 500 M rows read and 10 M written per month) with Drizzle ORM, and **Better Auth** (email/password admin, Google, anonymous). Not Supabase: the owner's Supabase free quota belongs to another project (decision 2026-12-06). Turso is being acquired by Supabase (announced 2026-10-02); its billing is separate today, and the data layer stays in one module in case that changes. A daily Vercel cron touches the database so an idle free DB is never archived. |
-| Media storage | **Cloudflare R2** (10 GB free, egress free). Supabase Free (1 GB storage, ~5 GB egress) and Vercel Blob Hobby (1 GB, 10 GB transfer, hard block when exceeded) are both too small for audio played by many people. All storage goes through one server module so the provider can be swapped.                                                                                                                                                                                                                     |
+| Media storage | **Turso**, same database (decision 2026-12-06, #3): files are rows in `media_objects`, served by `/media/[...path]` with a year-long immutable cache, so Vercel's CDN absorbs repeat plays. One server module (`features/media/server/storage.ts`) holds the bytes, so moving to Cloudflare R2 (10 GB free, free egress) later is a one-module change.                                                                                                                                                            |
 
-Rough capacity on R2 free: a 24 s clip ≈ 400 KB, a question image ≈ 150 KB (WebP 1200 px). 10 GB ≈ 15,000+ questions. Egress is free, so popular trivias cost nothing to serve.
+Rough capacity on Turso free: a 24 s clip ≈ 400 KB, a question image ≈ 150 KB (WebP 1600 px). Uploads stop at 80% of 5 GB (4 GB) ≈ 7,000+ questions. Each file is read from the database about once; the CDN serves repeats (Vercel Hobby: 100 GB transfer/month).
 
-R2 needs a public URL for playback: either the `r2.dev` subdomain (rate-limited, fine to start) or a custom domain on Cloudflare (recommended before sharing widely).
+If transfer or storage outgrows that, move the bytes to R2 (public `r2.dev` or a custom domain) by rewriting `storage.ts` and `mediaUrl`.
 
 ## 3. Customization (what the admin can change)
 
@@ -101,7 +101,7 @@ SQLite has no RLS: every read and write goes through `server-only` modules, whic
 ## 6. Key technical rules
 
 - **Scoring is server-side.** The player gets questions and options without the answer. `startPlay` creates the play and returns the question set; `answerQuestion` (Server Action / RPC) stores the answer with the server timestamp, checks it against `private.correct_options`, and returns whether it was right (and the correct option, if reveal is immediate). Elapsed time comes from server timestamps, with a small tolerance, so a modified client can't fake speed.
-- **Uploads**: browser → signed PUT URL from a Server Action that re-verifies the admin → R2. Images resized to WebP in the browser; audio cut and encoded to MP3 in the browser (Web Audio API decode + a JS MP3 encoder in a Web Worker). Server confirms size and type, records the `media` row, and refuses past ~80% of the free quota.
+- **Uploads**: browser → `uploadMedia` Server Action (re-verifies the admin) → Turso. Images resized to WebP in the browser; audio cut and encoded to MP3 in the browser (Web Audio API decode + a JS MP3 encoder in a Web Worker). Server checks size, declared type and real content, records the `media` row, and refuses past 80% of the budget.
 - **Media of drafts** is unguessable (random path), and deleting a question or trivia deletes its media.
 - **Audio on phones**: nothing plays until a user tap ("Comenzar"); one shared `AudioContext` handles clips, countdown and effects; preload the next question's clip during the current one.
 - **Fonts**: the curated list is declared with `next/font` (`preload: false`), and the player applies the trivia's choice through CSS variables, so themes switch without layout shift.
@@ -113,14 +113,14 @@ SQLite has no RLS: every read and write goes through `server-only` modules, whic
 
 1. **[Task] Project foundation** — Tailwind via `@tailwindcss/postcss`, shadcn/ui, Prettier, ESLint import order, Vitest, folder structure, scripts, `.nvmrc`, `develop` branch, CI green.
 2. **[Task] Turso & admin auth** — database client, Drizzle schema and first migration, Better Auth, admin seed, admin sign-in with throttle, `proxy.ts`, security headers, keep-alive cron, `.env.template`.
-3. **[Feature] Media storage on R2** — bucket + CORS, signed uploads, `media` table, quota guard, image resize, delete flow.
+3. **[Feature] Media storage** — files in Turso behind one storage module, `uploadMedia` action, `media` table, quota guard, image resize, `/media` route, delete flow.
 4. **[Feature] Trivia builder: content** — trivias CRUD, questions and options, reorder, correct answer, draft/publish validation, duplicate.
 5. **[Feature] Audio clip picker** — waveform, fragment selection (default 24 s), in-browser MP3 encode, preview.
 6. **[Feature] Customization: theme, intro, sounds, flow** — presets, fonts, colors, backgrounds, intro editor, sound choices, transitions, live preview.
 7. **[Feature] Player identity** — Google OAuth, anonymous guest with nickname, linking a guest to Google.
 8. **[Feature] Play flow & server scoring** — intro, timer with last-5 s sound, audio playback, transitions, `startPlay`/`answerQuestion`, results.
 9. **[Feature] Leaderboards & public pages** — home, trivia page, leaderboard view, admin moderation, OG images, sitemap.
-10. **[Task] Deploy to Vercel** — env vars, Google OAuth redirect URLs, R2 custom domain, first release.
+10. **[Task] Deploy to Vercel** — env vars, Google OAuth redirect URLs, first release.
 
 Order: 1 → 2 → 3 → (4, 5) → 6 → 7 → 8 → 9 → 10. Issues 4 and 5 can run in parallel.
 
@@ -130,7 +130,7 @@ Live/hosted mode, other question types (free text, ordering), multiple creators,
 
 ## Sources (free-tier limits, checked 2026-12-06)
 
-- Cloudflare R2 pricing: https://developers.cloudflare.com/r2/platform/pricing/
+- Cloudflare R2 pricing (if media moves there later): https://developers.cloudflare.com/r2/platform/pricing/
 - Turso pricing: https://turso.tech/pricing
 - Turso joining Supabase: https://turso.tech/blog/turso-is-joining-supabase
 - Vercel Blob pricing: https://vercel.com/docs/vercel-blob/usage-and-pricing

@@ -16,6 +16,9 @@ export const securityHeaders = [
 const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
+    // Media uploads go through a Server Action (images ≤ 3 MB, audio ≤ 2 MB, plus multipart overhead).
+    // Stays under Vercel's 4.5 MB request cap. Next has no per-action limit, so public actions accept 4 MB too (accepted).
+    serverActions: { bodySizeLimit: "4mb" },
   },
   cacheComponents: true,
   partialPrefetching: true,

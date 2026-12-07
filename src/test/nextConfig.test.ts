@@ -16,6 +16,10 @@ describe("next.config security headers", () => {
     expect(securityHeaders).toContainEqual({ key, value });
   });
 
+  it("lets Server Actions take media uploads, under Vercel's 4.5 MB request cap", () => {
+    expect(nextConfig.experimental?.serverActions?.bodySizeLimit).toBe("4mb");
+  });
+
   it("sets HSTS for two years and a restrictive Permissions-Policy", () => {
     const get = (key: string) => securityHeaders.find((header) => header.key === key)?.value;
     expect(get("Strict-Transport-Security")).toContain("max-age=63072000");
