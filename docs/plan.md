@@ -8,16 +8,16 @@ One admin (the owner's dad) builds music trivias in a private panel: songs as sh
 
 ## 2. Decisions
 
-| Topic         | Decision                                                                                                                                                                                                                                         |
-| :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Play mode     | Solo, asynchronous, any time. No live mode.                                                                                                                                                                                                      |
-| Creators      | One admin account (`app_metadata.role = 'admin'`), public sign-ups for admins disabled.                                                                                                                                                          |
-| Players       | Google sign-in, or guest with a nickname. Guest identity = Supabase anonymous sign-in, nickname remembered in `localStorage`. A guest can later link Google and keep their scores.                                                 |
-| Question type | Multiple choice, 2–6 options, exactly one correct.                                                                                                                                                                                              |
-| Audio         | Admin uploads any song file; the builder lets him pick the fragment (default 24 s, 5–45 s allowed), and the browser cuts and encodes it to MP3 ~128 kbps (~400 KB) before upload. Only the clip is stored, never the full song. |
-| Leaderboard   | One per trivia, shown only at the end of a play (and on the trivia page). Players can replay as often as they like, but only each player's **first** completed play is ranked; replays show their score without changing the board. |
-| Hosting       | **Vercel Hobby** (native Next.js, free, non-commercial use fits).                                                                                                                                                                                |
-| Database/Auth | **Supabase Free** (Postgres + RLS + Auth with Google + anonymous). Free projects pause after 7 idle days, so a daily Vercel cron pings it (keep-alive).                                                                                          |
+| Topic         | Decision                                                                                                                                                                                                                                                                                      |
+| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Play mode     | Solo, asynchronous, any time. No live mode.                                                                                                                                                                                                                                                   |
+| Creators      | One admin account (`app_metadata.role = 'admin'`), public sign-ups for admins disabled.                                                                                                                                                                                                       |
+| Players       | Google sign-in, or guest with a nickname. Guest identity = Supabase anonymous sign-in, nickname remembered in `localStorage`. A guest can later link Google and keep their scores.                                                                                                            |
+| Question type | Multiple choice, 2–6 options, exactly one correct.                                                                                                                                                                                                                                            |
+| Audio         | Admin uploads any song file; the builder lets him pick the fragment (default 24 s, 5–45 s allowed), and the browser cuts and encodes it to MP3 ~128 kbps (~400 KB) before upload. Only the clip is stored, never the full song.                                                               |
+| Leaderboard   | One per trivia, shown only at the end of a play (and on the trivia page). Players can replay as often as they like, but only each player's **first** completed play is ranked; replays show their score without changing the board.                                                           |
+| Hosting       | **Vercel Hobby** (native Next.js, free, non-commercial use fits).                                                                                                                                                                                                                             |
+| Database/Auth | **Supabase Free** (Postgres + RLS + Auth with Google + anonymous). Free projects pause after 7 idle days, so a daily Vercel cron pings it (keep-alive).                                                                                                                                       |
 | Media storage | **Cloudflare R2** (10 GB free, egress free). Supabase Free (1 GB storage, ~5 GB egress) and Vercel Blob Hobby (1 GB, 10 GB transfer, hard block when exceeded) are both too small for audio played by many people. All storage goes through one server module so the provider can be swapped. |
 
 Rough capacity on R2 free: a 24 s clip ≈ 400 KB, a question image ≈ 150 KB (WebP 1200 px). 10 GB ≈ 15,000+ questions. Egress is free, so popular trivias cost nothing to serve.
@@ -29,15 +29,18 @@ R2 needs a public URL for playback: either the `r2.dev` subdomain (rate-limited,
 Everything is optional with sensible defaults, and the builder shows a live preview.
 
 **Trivia basics**
+
 - Name, description (shown on the trivia page and link previews), cover image, URL slug.
 - Status: borrador / publicada. Duplicate a trivia as a starting point.
 
 **Intro screen**
+
 - On/off. Duration: 30 s, 60 s or custom (with "Saltar" for players, toggleable).
 - Title, subtitle, up to N images (laid out as a collage/slideshow), optional background music clip.
 - Its own background and entrance animation.
 
 **Theme**
+
 - Presets (e.g. "Vinilo", "Neón", "Fiesta", "Clásico") as a starting point, then every token editable:
 - Fonts: heading font and body font from a curated list (~12 Google Fonts, loaded on demand).
 - Colors: background, surface/cards, text, accent/primary, answer buttons (one color per option position or one for all), correct, wrong, timer bar, timer warning.
@@ -45,6 +48,7 @@ Everything is optional with sensible defaults, and the builder shows a live prev
 - Shape: corner roundness, answer layout (2×2 grid or vertical list), option labels (A/B/C/D, numbers, shapes, none).
 
 **Questions** (unlimited; drag to reorder)
+
 - Prompt text ("¿Qué canción es?"), optional image, audio clip (with fragment picker and waveform).
 - 2–6 options, each with text and optional image; mark the correct one.
 - Timer: per-question override of the trivia default (5–120 s).
@@ -52,10 +56,12 @@ Everything is optional with sensible defaults, and the builder shows a live prev
 - Audio behavior: autoplay on show, allow replay, show options immediately or after N seconds of listening.
 
 **Sounds**
+
 - Countdown tick for the last 5 seconds (built-in choices or upload, volume).
 - Correct / wrong / time-up / results sounds (built-ins or upload, each toggleable).
 
 **Flow & transitions**
+
 - Transition between screens: fade, slide, zoom, flip, curtain, none; speed.
 - Shuffle questions and/or options.
 - After each answer: show right/wrong immediately (with the correct option highlighted) or only at the end.
@@ -65,11 +71,13 @@ Everything is optional with sensible defaults, and the builder shows a live prev
 ## 4. Screens
 
 Public (Spanish URLs):
+
 - `/` — published trivias grid (cover, name, number of questions).
 - `/trivias/[slug]` — trivia page: cover, description, "Jugar", top 10 leaderboard. Share-ready OG image.
 - `/trivias/[slug]/jugar` — play flow: identity (Google or nickname) → tap "Comenzar" (unlocks audio on iOS) → intro → questions → results + full leaderboard with the player highlighted.
 
 Admin (`/admin`, noindex):
+
 - `/admin/ingresar` — email + password sign-in (throttled, generic error).
 - `/admin` — trivias list (draft/published, plays count, duplicate, delete drafts).
 - `/admin/trivias/[id]` — builder with tabs: General · Intro · Tema · Preguntas · Sonidos · Flujo, and a "Vista previa" that plays the trivia without recording a score.

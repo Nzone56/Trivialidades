@@ -18,7 +18,7 @@ This document is the source of truth for AI instructions and developer standards
 - **Backend:** Supabase Free (Postgres + RLS, Auth with Google + anonymous sign-ins) via `@supabase/ssr`. Free projects pause after 7 idle days: a daily Vercel cron keeps it awake.
 - **Media storage:** Cloudflare R2 (S3-compatible, free egress) for audio clips and images, reached only through one server module so the provider can be swapped.
 - **Hosting:** Vercel Hobby.
-- **Testing:** Vitest + React Testing Library (jsdom, globals).
+- **Testing:** Vitest + React Testing Library (jsdom, globals). No `@vitejs/plugin-react`: Vite's oxc transform handles TSX. Lint rules for tests come from `@vitest/eslint-plugin` (the old `eslint-plugin-vitest` doesn't support ESLint 10), which is why TypeScript is pinned to `~6.0` (typescript-eslint supports up to 6.0).
 
 ## 2. Architectural Guidelines
 
