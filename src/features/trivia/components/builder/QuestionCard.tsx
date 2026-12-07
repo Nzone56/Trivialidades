@@ -11,6 +11,7 @@ import { cn } from "@/shared/lib/utils";
 import { TRIVIA_COPY } from "../../copy";
 import type { BuilderAction } from "../../lib/builderReducer";
 import { questionProblems } from "../../lib/publishProblems";
+import type { Settings } from "../../types/customization";
 import type { QuestionDraft } from "../../types/trivia";
 
 import { QuestionEditor } from "./QuestionEditor";
@@ -24,11 +25,12 @@ interface QuestionCardProps {
   isOpen: boolean;
   onToggle: () => void;
   onMove: (from: number, to: number) => void;
+  settings: Settings;
   dispatch: Dispatch<BuilderAction>;
 }
 
 /** One question in the list: a summary row with reorder controls, and the editor when open. */
-export function QuestionCard({ question, index, total, isOpen, onToggle, onMove, dispatch }: QuestionCardProps) {
+export function QuestionCard({ question, index, total, isOpen, onToggle, onMove, settings, dispatch }: QuestionCardProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: question.id });
   const number = index + 1;
   const isIncomplete = questionProblems(question).length > 0;
@@ -109,7 +111,7 @@ export function QuestionCard({ question, index, total, isOpen, onToggle, onMove,
       </div>
       {isOpen && (
         <div id={editorId} className="border-t p-4 sm:p-6">
-          <QuestionEditor question={question} number={number} dispatch={dispatch} />
+          <QuestionEditor question={question} number={number} settings={settings} dispatch={dispatch} />
         </div>
       )}
     </li>

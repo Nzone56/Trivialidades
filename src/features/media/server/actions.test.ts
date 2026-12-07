@@ -69,6 +69,15 @@ describe("uploadMedia", () => {
     });
   });
 
+  it("stores an effect sound as audio, with the sound's own duration limits", async () => {
+    const sound = (durationMs: string) => form({ kind: "sound", file: new File([MP3], "s.mp3", { type: "audio/mpeg" }), durationMs });
+    expect(await uploadMedia(sound("400"))).toMatchObject({
+      ok: true,
+      media: { kind: "audio", durationMs: 400, path: expect.stringMatching(/^audio\/[0-9a-f-]{36}\.mp3$/) },
+    });
+    expect(await uploadMedia(sound("24000"))).toEqual({ ok: false, error: errors.soundDuration });
+  });
+
   it("gives every upload its own path", async () => {
     const first = await uploadMedia(image());
     const second = await uploadMedia(image());

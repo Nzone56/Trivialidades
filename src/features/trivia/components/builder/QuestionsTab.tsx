@@ -24,6 +24,7 @@ import { RollText } from "@/shared/components/brand/text/RollText";
 
 import { TRIVIA_COPY } from "../../copy";
 import { createQuestion, type BuilderAction } from "../../lib/builderReducer";
+import type { Settings } from "../../types/customization";
 import { MAX_QUESTIONS, type QuestionDraft } from "../../types/trivia";
 
 import { QuestionCard } from "./QuestionCard";
@@ -33,11 +34,13 @@ const newId = () => crypto.randomUUID();
 
 interface QuestionsTabProps {
   questions: QuestionDraft[];
+  /** The trivia's defaults, which each question may override. */
+  settings: Settings;
   dispatch: Dispatch<BuilderAction>;
 }
 
 /** The question list: drag (mouse, touch or keyboard) or use the arrows to reorder; one question open at a time. */
-export function QuestionsTab({ questions, dispatch }: QuestionsTabProps) {
+export function QuestionsTab({ questions, settings, dispatch }: QuestionsTabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -92,6 +95,7 @@ export function QuestionsTab({ questions, dispatch }: QuestionsTabProps) {
                   isOpen={openId === question.id}
                   onToggle={() => setOpenId((current) => (current === question.id ? null : question.id))}
                   onMove={move}
+                  settings={settings}
                   dispatch={dispatch}
                 />
               ))}

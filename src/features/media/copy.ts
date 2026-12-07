@@ -38,6 +38,8 @@ export const MEDIA_COPY = {
     audioType: "El audio debe ser un MP3.",
     audioTooLarge: "El audio pesa más de 2 MB.",
     audioDuration: "El fragmento debe durar entre 5 y 45 segundos.",
+    soundTooLarge: "El sonido pesa más de 512 KB.",
+    soundDuration: "El sonido debe durar entre 0,1 y 10 segundos.",
     emptyFile: "El archivo está vacío.",
     contentMismatch: "El contenido del archivo no coincide con su tipo.",
     quotaExceeded: "Se llenó el espacio para archivos. Borra trivias o archivos que ya no uses para subir más.",

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { DEFAULT_INTRO, DEFAULT_QUESTION_AUDIO, DEFAULT_SETTINGS, DEFAULT_THEME } from "../types/customization";
 import type { QuestionDraft, TriviaDraft } from "../types/trivia";
 
 export const imagePath = () => `images/${randomUUID()}.webp`;
@@ -16,6 +17,9 @@ export function readyQuestion(overrides: Partial<QuestionDraft> = {}): QuestionD
     audioDurationMs: 24_000,
     options,
     correctOptionId: options[1]?.id ?? null,
+    timerSeconds: null,
+    points: null,
+    audio: structuredClone(DEFAULT_QUESTION_AUDIO),
     ...overrides,
   };
 }
@@ -27,6 +31,9 @@ export function readyDraft(overrides: Partial<TriviaDraft> = {}): TriviaDraft {
     slug: "rock-de-los-80",
     description: "",
     coverPath: null,
+    theme: structuredClone(DEFAULT_THEME),
+    intro: structuredClone(DEFAULT_INTRO),
+    settings: structuredClone(DEFAULT_SETTINGS),
     questions: [readyQuestion(), readyQuestion(), readyQuestion()],
     ...overrides,
   };

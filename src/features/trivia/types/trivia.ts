@@ -5,6 +5,8 @@ import { AUDIO_MAX_DURATION_MS, AUDIO_MIN_DURATION_MS } from "@/features/media/t
 
 import { TRIVIA_COPY } from "../copy";
 
+import { introSchema, POINTS_MAX, POINTS_MIN, questionAudioSchema, settingsSchema, themeSchema, TIMER_MAX, TIMER_MIN } from "./customization";
+
 const { errors } = TRIVIA_COPY;
 
 export const TITLE_MAX = 120;
@@ -38,6 +40,10 @@ export const questionDraftSchema = z
     audioDurationMs: z.number().int().min(AUDIO_MIN_DURATION_MS, errors.badMedia).max(AUDIO_MAX_DURATION_MS, errors.badMedia).nullable(),
     options: z.array(optionDraftSchema).max(MAX_OPTIONS, errors.tooManyOptions),
     correctOptionId: id.nullable(),
+    /** Overrides of the trivia's defaults (`settings.timerSeconds` / `settings.points`); null uses the default. */
+    timerSeconds: z.number().int().min(TIMER_MIN, errors.timerRange).max(TIMER_MAX, errors.timerRange).nullable(),
+    points: z.number().int().min(POINTS_MIN, errors.pointsRange).max(POINTS_MAX, errors.pointsRange).nullable(),
+    audio: questionAudioSchema,
   })
   .refine((question) => (question.audioPath === null) === (question.audioDurationMs === null), { message: errors.badMedia, path: ["audioDurationMs"] })
   .refine((question) => question.correctOptionId === null || question.options.some((option) => option.id === question.correctOptionId), {
@@ -57,6 +63,9 @@ export const triviaDraftSchema = z
     slug: z.string().max(SLUG_MAX, errors.slugInvalid).regex(SLUG_PATTERN, errors.slugInvalid),
     description: z.string().trim().max(DESCRIPTION_MAX, errors.descriptionTooLong),
     coverPath: imagePath,
+    theme: themeSchema,
+    intro: introSchema,
+    settings: settingsSchema,
     questions: z.array(questionDraftSchema).max(MAX_QUESTIONS, errors.tooManyQuestions),
   })
   .refine(

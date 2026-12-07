@@ -12,6 +12,7 @@ import { getDb } from "@/shared/lib/db/client";
 import { correctOptions, media, questionOptions, questions, trivias } from "@/shared/lib/db/schema";
 
 import { TRIVIA_COPY } from "../copy";
+import { customizationMediaPaths } from "../lib/customization";
 import { triviaBuilderPath } from "../lib/paths";
 import { describeProblem, publishProblems } from "../lib/publishProblems";
 import { slugify, uniqueSlug } from "../lib/slug";
@@ -40,6 +41,7 @@ function mediaPathsOf(draft: TriviaDraft): Set<string> {
     if (path) paths.add(path);
   };
   add(draft.coverPath);
+  customizationMediaPaths(draft.theme, draft.intro, draft.settings).forEach(add);
   for (const question of draft.questions) {
     add(question.imagePath);
     add(question.audioPath);
@@ -144,7 +146,16 @@ export async function saveTrivia(input: unknown): Promise<ActionResult> {
 
       await tx
         .update(trivias)
-        .set({ title: draft.title, slug: draft.slug, description: draft.description, coverPath: draft.coverPath, updatedAt: new Date() })
+        .set({
+          title: draft.title,
+          slug: draft.slug,
+          description: draft.description,
+          coverPath: draft.coverPath,
+          theme: draft.theme,
+          intro: draft.intro,
+          settings: draft.settings,
+          updatedAt: new Date(),
+        })
         .where(eq(trivias.id, draft.id));
 
       // Clear the answer key and drop removed options and questions. Explicit deletes: no reliance on FK cascades.
@@ -161,6 +172,9 @@ export async function saveTrivia(input: unknown): Promise<ActionResult> {
           imagePath: question.imagePath,
           audioPath: question.audioPath,
           audioDurationMs: question.audioDurationMs,
+          timerSeconds: question.timerSeconds,
+          points: question.points,
+          audio: question.audio,
           position,
         };
         await tx

@@ -16,7 +16,10 @@ import { cn } from "@/shared/lib/utils";
 
 import { TRIVIA_COPY } from "../../copy";
 import { createOption, type BuilderAction } from "../../lib/builderReducer";
+import type { Settings } from "../../types/customization";
 import { MAX_OPTIONS, MIN_OPTIONS, OPTION_LABEL_MAX, PROMPT_MAX, type QuestionDraft } from "../../types/trivia";
+
+import { QuestionOverrides } from "./QuestionOverrides";
 
 const copy = TRIVIA_COPY.builder.questions;
 const newId = () => crypto.randomUUID();
@@ -24,11 +27,13 @@ const newId = () => crypto.randomUUID();
 interface QuestionEditorProps {
   question: QuestionDraft;
   number: number;
+  /** The trivia's defaults, shown next to this question's overrides. */
+  settings: Settings;
   dispatch: Dispatch<BuilderAction>;
 }
 
 /** Prompt, image, audio clip, and 2–6 options with the correct one marked. */
-export function QuestionEditor({ question, number, dispatch }: QuestionEditorProps) {
+export function QuestionEditor({ question, number, settings, dispatch }: QuestionEditorProps) {
   const [isPickingAudio, setIsPickingAudio] = useState(false);
   const fieldId = (name: string) => `q-${question.id}-${name}`;
   const questionId = question.id;
@@ -152,6 +157,8 @@ export function QuestionEditor({ question, number, dispatch }: QuestionEditorPro
           <RollText>{copy.addOption}</RollText>
         </PillButton>
       </fieldset>
+
+      <QuestionOverrides question={question} settings={settings} dispatch={dispatch} />
     </div>
   );
 }

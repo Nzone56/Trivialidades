@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 
 import { cn } from "@/shared/lib/utils";
 
-import { fontDisplay, fontMono, fontSans } from "./fonts";
+import { fontVariables } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,7 +17,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-CO" className={cn("dark h-full antialiased", fontDisplay.variable, fontSans.variable, fontMono.variable)}>
+    <html lang="es-CO" className={cn("dark h-full antialiased", fontVariables)}>
       <body className="flex min-h-full flex-col">
         {/* Motion hides content until GSAP reveals it; without JavaScript it must stay visible. */}
         <noscript>

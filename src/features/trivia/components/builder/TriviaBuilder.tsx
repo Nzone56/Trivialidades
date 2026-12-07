@@ -19,7 +19,13 @@ import { builderReducer, initBuilderState } from "../../lib/builderReducer";
 import { saveTrivia, setTriviaPublished } from "../../server/actions";
 import type { ActionResult, TriviaDraft, TriviaMeta } from "../../types/trivia";
 
+import { CustomizeLayout } from "./customize/CustomizeLayout";
+import { FlowTab } from "./customize/FlowTab";
+import { IntroTab } from "./customize/IntroTab";
+import { SoundsTab } from "./customize/SoundsTab";
+import { ThemeTab } from "./customize/ThemeTab";
 import { GeneralTab } from "./GeneralTab";
+import { PreviewFrame, type PreviewScreen } from "./preview/PreviewFrame";
 import { QuestionsTab } from "./QuestionsTab";
 
 const copy = TRIVIA_COPY.builder;
@@ -49,6 +55,9 @@ export function TriviaBuilder({ initialDraft, meta }: TriviaBuilderProps) {
   const [problems, setProblems] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
   const [pendingAction, setPendingAction] = useState<"save" | "publish" | null>(null);
+
+  const { theme, intro, settings } = state.draft;
+  const preview = (screen: PreviewScreen) => <PreviewFrame theme={theme} intro={intro} settings={settings} initialScreen={screen} />;
 
   const draftJson = useMemo(() => JSON.stringify(state.draft), [state.draft]);
   const isDirty = draftJson !== savedJson;
@@ -95,7 +104,7 @@ export function TriviaBuilder({ initialDraft, meta }: TriviaBuilderProps) {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10 px-4 pb-24 sm:px-8">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 lg:max-w-6xl flex-col gap-10 px-4 pb-24 sm:px-8">
       <header className="sticky top-(--builder-bar-offset) z-20 mt-3 flex flex-col gap-2 rounded-xl bg-card/85 p-2 ring-1 ring-border backdrop-blur-xl lg:flex-row lg:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <PillButton asChild variant="ghost" size="icon" className="shrink-0">
@@ -144,13 +153,26 @@ export function TriviaBuilder({ initialDraft, meta }: TriviaBuilderProps) {
       )}
 
       <Tabs defaultValue="general" className="gap-10">
-        <TabsList variant="line" className="h-auto w-full justify-start gap-8 rounded-none border-b p-0">
+        {/* Six tabs don't fit a phone: the row scrolls sideways instead of wrapping. */}
+        <TabsList variant="line" className="h-auto w-full justify-start gap-8 overflow-x-auto overflow-y-hidden rounded-none border-b p-0 [scrollbar-width:none]">
           <TabsTrigger value="general" className={tabTriggerClass}>
             {copy.tabs.general}
+          </TabsTrigger>
+          <TabsTrigger value="intro" className={tabTriggerClass}>
+            {copy.tabs.intro}
+          </TabsTrigger>
+          <TabsTrigger value="theme" className={tabTriggerClass}>
+            {copy.tabs.theme}
           </TabsTrigger>
           <TabsTrigger value="questions" className={tabTriggerClass}>
             {copy.tabs.questions}
             <span className="self-start pt-1 font-mono text-sm font-medium text-primary tabular-nums">({state.draft.questions.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value="sounds" className={tabTriggerClass}>
+            {copy.tabs.sounds}
+          </TabsTrigger>
+          <TabsTrigger value="flow" className={tabTriggerClass}>
+            {copy.tabs.flow}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="general">
@@ -158,10 +180,31 @@ export function TriviaBuilder({ initialDraft, meta }: TriviaBuilderProps) {
             <GeneralTab draft={state.draft} isSlugLocked={meta.isSlugLocked} dispatch={dispatch} />
           </Reveal>
         </TabsContent>
+        <TabsContent value="intro">
+          <CustomizeLayout preview={preview("intro")}>
+            <IntroTab intro={intro} colors={theme.colors} onChange={(next) => dispatch({ type: "setCustomization", patch: { intro: next } })} />
+          </CustomizeLayout>
+        </TabsContent>
+        <TabsContent value="theme">
+          <CustomizeLayout preview={preview("question")}>
+            <ThemeTab theme={theme} onChange={(next) => dispatch({ type: "setCustomization", patch: { theme: next } })} />
+          </CustomizeLayout>
+        </TabsContent>
         <TabsContent value="questions">
           <Reveal onScroll={false} items=":scope > * > *">
-            <QuestionsTab questions={state.draft.questions} dispatch={dispatch} />
+            <QuestionsTab questions={state.draft.questions} settings={settings} dispatch={dispatch} />
           </Reveal>
+        </TabsContent>
+        <TabsContent value="sounds">
+          {/* Sounds change nothing on screen: no preview, just the list. */}
+          <div className="max-w-3xl">
+            <SoundsTab sounds={settings.sounds} onChange={(sounds) => dispatch({ type: "setCustomization", patch: { settings: { ...settings, sounds } } })} />
+          </div>
+        </TabsContent>
+        <TabsContent value="flow">
+          <CustomizeLayout preview={preview("question")}>
+            <FlowTab settings={settings} onChange={(next) => dispatch({ type: "setCustomization", patch: { settings: next } })} />
+          </CustomizeLayout>
         </TabsContent>
       </Tabs>
     </main>

@@ -68,6 +68,8 @@
   --animate-marquee: marquee 38s linear infinite;
   --animate-eq: eq 1.1s var(--ease-spring) infinite alternate;
   --animate-pulse-dot: pulse-dot 1.8s var(--ease-out-expo) infinite;
+  /* A trivia's animated background pattern drifts one tile (its own --t-bg-size) per loop, so it never jumps. */
+  --animate-bg-pan: bg-pan 8s linear infinite;
 
   @keyframes marquee {
     from {
@@ -85,6 +87,12 @@
       transform: scaleY(1);
     }
   }
+  @keyframes bg-pan {
+    to {
+      background-position: var(--t-bg-size);
+    }
+  }
+
   @keyframes pulse-dot {
     0% {
       box-shadow: 0 0 0 0 var(--brand-accent);
