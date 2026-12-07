@@ -35,7 +35,7 @@ Squashing gives `main` a commit that doesn't have develop's tip as an ancestor, 
 
 1. `git fetch origin --tags --prune`. If `git log origin/main..origin/develop --no-merges --oneline` is empty → stop: "Nothing to release."
 2. If a `develop→main` PR is already open (`gh pr list --base main --head develop --state open`), report its status and stop — don't open another.
-3. **Pre-flight.** Confirm develop is green (CI includes the 100% coverage gate): `gh run list --branch develop -L 1 --json conclusion,status`. If the latest run isn't `success`, warn and ask before continuing.
+3. **Pre-flight.** Confirm develop is green (CI runs format, lint, typecheck, tests and build): `gh run list --branch develop -L 1 --json conclusion,status`. If the latest run isn't `success`, warn and ask before continuing.
 4. **Version.** Propose the next semver and have the user confirm — never guess silently:
    - Last tag: `git tag -l 'v*.*.*' --sort=-v:refname | head -1` (no tags yet → first release is `v0.1.0`).
    - Bump from the commits since that tag: `BREAKING CHANGE`/`type!:` → **major**; else `feat:` → **minor**; else → **patch**.

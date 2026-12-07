@@ -8,17 +8,17 @@ One admin (the owner's dad) builds music trivias in a private panel: songs as sh
 
 ## 2. Decisions
 
-| Topic         | Decision                                                                                                                                                                                                                                                                                      |
-| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Play mode     | Solo, asynchronous, any time. No live mode.                                                                                                                                                                                                                                                   |
-| Creators      | One admin account (`app_metadata.role = 'admin'`), public sign-ups for admins disabled.                                                                                                                                                                                                       |
-| Players       | Google sign-in, or guest with a nickname. Guest identity = Supabase anonymous sign-in, nickname remembered in `localStorage`. A guest can later link Google and keep their scores.                                                                                                            |
-| Question type | Multiple choice, 2–6 options, exactly one correct.                                                                                                                                                                                                                                            |
-| Audio         | Admin uploads any song file; the builder lets him pick the fragment (default 24 s, 5–45 s allowed), and the browser cuts and encodes it to MP3 ~128 kbps (~400 KB) before upload. Only the clip is stored, never the full song.                                                               |
-| Leaderboard   | One per trivia, shown only at the end of a play (and on the trivia page). Players can replay as often as they like, but only each player's **first** completed play is ranked; replays show their score without changing the board.                                                           |
-| Hosting       | **Vercel Hobby** (native Next.js, free, non-commercial use fits).                                                                                                                                                                                                                             |
-| Database/Auth | **Supabase Free** (Postgres + RLS + Auth with Google + anonymous). Free projects pause after 7 idle days, so a daily Vercel cron pings it (keep-alive).                                                                                                                                       |
-| Media storage | **Cloudflare R2** (10 GB free, egress free). Supabase Free (1 GB storage, ~5 GB egress) and Vercel Blob Hobby (1 GB, 10 GB transfer, hard block when exceeded) are both too small for audio played by many people. All storage goes through one server module so the provider can be swapped. |
+| Topic         | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| :------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Play mode     | Solo, asynchronous, any time. No live mode.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Creators      | One admin account (`user.role = 'admin'`, set only by a seed script), public email sign-ups disabled.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Players       | Google sign-in, or guest with a nickname. Guest identity = Better Auth anonymous sign-in, nickname remembered in `localStorage`. A guest can later link Google and keep their scores.                                                                                                                                                                                                                                                                                                                             |
+| Question type | Multiple choice, 2–6 options, exactly one correct.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Audio         | Admin uploads any song file; the builder lets him pick the fragment (default 24 s, 5–45 s allowed), and the browser cuts and encodes it to MP3 ~128 kbps (~400 KB) before upload. Only the clip is stored, never the full song.                                                                                                                                                                                                                                                                                   |
+| Leaderboard   | One per trivia, shown only at the end of a play (and on the trivia page). Players can replay as often as they like, but only each player's **first** completed play is ranked; replays show their score without changing the board.                                                                                                                                                                                                                                                                               |
+| Hosting       | **Vercel Hobby** (native Next.js, free, non-commercial use fits).                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Database/Auth | **Turso Free** (libSQL/SQLite: 100 DBs, 5 GB, 500 M rows read and 10 M written per month) with Drizzle ORM, and **Better Auth** (email/password admin, Google, anonymous). Not Supabase: the owner's Supabase free quota belongs to another project (decision 2026-12-06). Turso is being acquired by Supabase (announced 2026-10-02); its billing is separate today, and the data layer stays in one module in case that changes. A daily Vercel cron touches the database so an idle free DB is never archived. |
+| Media storage | **Cloudflare R2** (10 GB free, egress free). Supabase Free (1 GB storage, ~5 GB egress) and Vercel Blob Hobby (1 GB, 10 GB transfer, hard block when exceeded) are both too small for audio played by many people. All storage goes through one server module so the provider can be swapped.                                                                                                                                                                                                                     |
 
 Rough capacity on R2 free: a 24 s clip ≈ 400 KB, a question image ≈ 150 KB (WebP 1200 px). 10 GB ≈ 15,000+ questions. Egress is free, so popular trivias cost nothing to serve.
 
@@ -83,14 +83,16 @@ Admin (`/admin`, noindex):
 - `/admin/trivias/[id]` — builder with tabs: General · Intro · Tema · Preguntas · Sonidos · Flujo, and a "Vista previa" that plays the trivia without recording a score.
 - `/admin/trivias/[id]/ranking` — leaderboard with the option to remove an entry (offensive nickname).
 
-## 5. Data model (Supabase)
+## 5. Data model (Turso / Drizzle)
+
+SQLite has no RLS: every read and write goes through `server-only` modules, which apply the visibility rules below. JSON columns are `text` with Drizzle's `mode: "json"`. Better Auth owns `user` (plus `role`), `session`, `account` and `verification`.
 
 - `trivias`: id, slug (unique), title, description, cover_path, status (`draft`/`published`), `theme` jsonb, `intro` jsonb, `settings` jsonb (default timer, points, speed bonus, shuffle, reveal mode, transitions, sounds), created/updated/published_at.
 - `questions`: id, trivia_id, position, prompt, image_path, audio_path, audio_duration_ms, timer_seconds (null = default), points (null = default), audio settings jsonb.
 - `question_options`: id, question_id, position, label, image_path.
-- `private.correct_options`: question_id → option_id. Not readable by anon or players at all, so the answer never reaches the browser before answering.
+- `correct_options`: question_id → option_id. Read only by the scoring module, never by a public query, so the answer never reaches the browser before answering.
 - `media`: id, kind (`audio`/`image`), path, bytes, mime, duration_ms, created_at. Drives the quota guard and orphan cleanup.
-- `plays`: id, trivia_id, user_id (Google or anonymous Supabase user), display_name, started_at, finished_at, score, correct_count, is_ranked (first finished play per user per trivia).
+- `plays`: id, trivia_id, user_id (Google or anonymous Better Auth user), display_name, started_at, finished_at, score, correct_count, is_ranked (first finished play per user per trivia).
 - `play_answers`: play_id, question_id, option_id (null = time up), is_correct, answered_at, elapsed_ms, points.
 - `leaderboard` view: ranked plays per trivia (score desc, total time asc).
 
@@ -109,8 +111,8 @@ Admin (`/admin`, noindex):
 
 ## 7. Phases → issues
 
-1. **[Task] Project foundation** — Tailwind via `@tailwindcss/postcss`, shadcn/ui, Prettier, ESLint import order, Vitest with the 100% gate, folder structure, scripts, `.nvmrc`, `develop` branch, CI green.
-2. **[Task] Supabase & admin auth** — project, clients (`server`/`public`/`browser`/`service`), first migration, admin sign-in with throttle, `proxy.ts`, security headers, keep-alive cron, `.env.template`.
+1. **[Task] Project foundation** — Tailwind via `@tailwindcss/postcss`, shadcn/ui, Prettier, ESLint import order, Vitest, folder structure, scripts, `.nvmrc`, `develop` branch, CI green.
+2. **[Task] Turso & admin auth** — database client, Drizzle schema and first migration, Better Auth, admin seed, admin sign-in with throttle, `proxy.ts`, security headers, keep-alive cron, `.env.template`.
 3. **[Feature] Media storage on R2** — bucket + CORS, signed uploads, `media` table, quota guard, image resize, delete flow.
 4. **[Feature] Trivia builder: content** — trivias CRUD, questions and options, reorder, correct answer, draft/publish validation, duplicate.
 5. **[Feature] Audio clip picker** — waveform, fragment selection (default 24 s), in-browser MP3 encode, preview.
@@ -129,5 +131,6 @@ Live/hosted mode, other question types (free text, ordering), multiple creators,
 ## Sources (free-tier limits, checked 2026-12-06)
 
 - Cloudflare R2 pricing: https://developers.cloudflare.com/r2/platform/pricing/
-- Supabase pricing: https://supabase.com/pricing
+- Turso pricing: https://turso.tech/pricing
+- Turso joining Supabase: https://turso.tech/blog/turso-is-joining-supabase
 - Vercel Blob pricing: https://vercel.com/docs/vercel-blob/usage-and-pricing

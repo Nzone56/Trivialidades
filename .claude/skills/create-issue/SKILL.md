@@ -55,8 +55,8 @@ An issue another developer (or a later session with no memory of this one) can p
    ```
 
 5. **Project rules every issue carries** (add the ones that apply as tasks or criteria, don't restate CLAUDE.md wholesale):
-   - Tests ship with the change and the 100% coverage gate holds (`npm run test:coverage`).
-   - Schema changes: a new migration in `supabase/migrations/` with its RLS policies, plus regenerated types.
+   - Core logic (`lib/`, schemas, `server/`, Route Handlers) ships with its tests (CLAUDE.md §9); `npm run test:coverage` passes.
+   - Schema changes: the Drizzle schema plus the migration `npm run db:generate` writes to `drizzle/`, and the queries that enforce visibility.
    - UI copy in Spanish in the feature's `copy.ts`; shared visual components before new markup; checked at 375, 768 and 1024+ px.
    - Server Actions validate with the form's Zod schema, re-verify the user, write through the cookie-bound client and call `updateTag(...)`.
    - When a rule in CLAUDE.md changes, a task updates that doc in the same PR.

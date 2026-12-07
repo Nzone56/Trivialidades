@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   verify:
-    name: Format, lint, typecheck, test (100% coverage), build
+    name: Format, lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -41,7 +41,7 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Tests with coverage (100% required)
+      - name: Tests with coverage report
         run: npm run test:coverage
 
       - name: Upload coverage report
@@ -54,8 +54,10 @@ jobs:
 
       - name: Build
         run: npm run build
-        # Repository variables (not secrets): the publishable key is RLS-bound and public by design. The secret key is never needed here.
+        # No database secrets in CI: the build never touches the database (every database read is request-time or behind a cache filled at runtime).
+        # A local file database and a throwaway secret satisfy the env checks.
         env:
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          DATABASE_URL: file:ci.db
+          BETTER_AUTH_SECRET: ci-only-not-a-real-secret-0123456789abcdef
+          BETTER_AUTH_URL: http://localhost:3000
