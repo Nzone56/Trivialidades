@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { requireAdmin } from "@/features/admin/server/auth";
@@ -140,7 +140,18 @@ export async function getPublishedTrivia(slug: string): Promise<PublicTrivia | n
   "use cache";
   cacheTag(TRIVIAS_CACHE_TAG);
   cacheLife("days");
+  return readPublishedTrivia(eq(trivias.slug, slug));
+}
 
+/**
+ * Uncached: a published trivia by id, for the play actions, which must see the trivia as it is now (it may have been
+ * unpublished a moment ago). Same shape and rules as `getPublishedTrivia`: never the answer key.
+ */
+export async function loadPublishedTriviaById(id: string): Promise<PublicTrivia | null> {
+  return readPublishedTrivia(eq(trivias.id, id));
+}
+
+async function readPublishedTrivia(match: SQL): Promise<PublicTrivia | null> {
   const db = getDb();
   const [trivia] = await db
     .select({
@@ -154,7 +165,7 @@ export async function getPublishedTrivia(slug: string): Promise<PublicTrivia | n
       settings: trivias.settings,
     })
     .from(trivias)
-    .where(and(eq(trivias.slug, slug), eq(trivias.status, "published")));
+    .where(and(match, eq(trivias.status, "published")));
   if (!trivia) return null;
 
   const questionRows = await db

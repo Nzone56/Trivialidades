@@ -156,6 +156,8 @@ export const TRIVIA_COPY = {
       screens: { intro: "Intro", question: "Pregunta", results: "Resultados" },
       screen: "Pantalla de la vista previa",
       playTransition: "Probar transición",
+      playIt: "Jugar vista previa",
+      playItHint: "Juega la versión guardada sin registrar puntaje",
       sampleTitle: "Tu trivia",
       samplePrompt: "¿Qué canción es?",
       sampleOptions: ["Bohemian Rhapsody", "La Bamba", "Thriller", "Despacito"],
