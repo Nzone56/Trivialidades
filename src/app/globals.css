@@ -70,6 +70,28 @@
   --animate-pulse-dot: pulse-dot 1.8s var(--ease-out-expo) infinite;
   /* A trivia's animated background pattern drifts one tile (its own --t-bg-size) per loop, so it never jumps. */
   --animate-bg-pan: bg-pan 8s linear infinite;
+  /* The play screen: the 3-2-1 number pops in; results confetti falls (both motion-safe only). */
+  --animate-count-pop: count-pop 0.9s var(--ease-out-expo) both;
+  --animate-confetti: confetti 3.2s linear infinite;
+
+  @keyframes count-pop {
+    from {
+      transform: scale(1.6);
+      opacity: 0;
+    }
+    35% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  @keyframes confetti {
+    from {
+      transform: translate3d(0, -10vh, 0) rotate(0deg);
+    }
+    to {
+      transform: translate3d(0, 110vh, 0) rotate(540deg);
+    }
+  }
 
   @keyframes marquee {
     from {

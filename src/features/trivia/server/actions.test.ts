@@ -104,6 +104,8 @@ describe("createTrivia", () => {
   });
 
   it("reports a database failure", async () => {
+    await db.run("DROP TABLE play_answers");
+    await db.run("DROP TABLE plays");
     await db.run("DROP TABLE correct_options");
     await db.run("DROP TABLE question_options");
     await db.run("DROP TABLE questions");
