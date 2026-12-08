@@ -44,6 +44,7 @@ Never paste a token, secret or password into an issue, PR, commit or chat. Each 
    Never set `ADMIN_EMAIL` / `ADMIN_PASSWORD` in Vercel: the dev sign-in button only works with a `file:` database, and the seed runs from your machine.
 
 5. Changing a variable needs a redeploy (Deployments → … → Redeploy) to take effect.
+6. From the CLI, back up `.env.local` before `vercel link` or `vercel env pull`: both **replace** it with Vercel's development variables. Sensitive variables never come back from `vercel env pull`, so Vercel is not a backup of your values.
 
 ## 3. Google sign-in
 
