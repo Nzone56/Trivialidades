@@ -19,11 +19,12 @@ import { MAX_PLAY_STARTS, RESUME_WINDOW_MS } from "./throttle";
 let db: TestDb;
 let cleanup: () => void;
 const getPlayer = vi.fn();
+const updateTag = vi.fn();
 
 vi.mock("@/shared/lib/db/client", () => ({ getDb: () => db }));
 vi.mock("@/features/players/server/identity", () => ({ getPlayer: () => getPlayer() }));
 // `getPublishedTrivia` is cached with 'use cache'; the actions use the uncached reader, which needs nothing mocked.
-vi.mock("next/cache", () => ({ cacheTag: () => undefined, cacheLife: () => undefined, updateTag: () => undefined }));
+vi.mock("next/cache", () => ({ cacheTag: () => undefined, cacheLife: () => undefined, updateTag: (tag: string) => updateTag(tag) }));
 
 const GENERIC = { ok: false, error: PLAY_COPY.errors.generic };
 const T0 = new Date("2026-12-07T12:00:00Z").getTime();
@@ -331,12 +332,15 @@ describe("finishPlay", () => {
           { questionId: q2!.id, optionId: wrongOf(draft, q2!.id), correctOptionId: correctOf(draft, q2!.id), isCorrect: false, points: 0 },
           { questionId: q3!.id, optionId: null, correctOptionId: correctOf(draft, q3!.id), isCorrect: false, points: 0 },
         ],
+        leaderboard: { entries: [{ rank: 1, displayName: "Ana", score: 1500, correctCount: 1, totalMs: 24_000, isYou: true }], you: null },
       },
     });
     const [row] = await db.select().from(plays);
     expect(row).toMatchObject({ score: 1500, correctCount: 1, totalMs: 24_000, finishedAt: T0 + 24_000 });
     // Finishing again returns the same result.
     await expect(finishPlay({ playId: play.playId })).resolves.toEqual(result);
+    expect(updateTag).toHaveBeenCalledTimes(1);
+    expect(updateTag).toHaveBeenCalledWith(`leaderboard:${draft.id}`);
   });
 
   it("refuses while a question is unanswered, and another player's play", async () => {
@@ -360,5 +364,49 @@ describe("finishPlay", () => {
     const draft = await seedTrivia(db, readyDraft({ questions: [readyQuestion()] }));
     await playThrough(draft);
     await expect(playThrough(draft)).resolves.toMatchObject({ isRanked: false, score: 1500 });
+  });
+});
+
+describe("finishPlay leaderboard", () => {
+  it("ranks by score, then less time, and marks only the player's entry", async () => {
+    const draft = await seedTrivia(db, readyDraft({ questions: [readyQuestion()] }));
+    const ana = await playThrough(draft);
+    expect(ana.leaderboard?.entries).toEqual([{ rank: 1, displayName: "Ana", score: 1500, correctCount: 1, totalMs: 0, isYou: true }]);
+
+    getPlayer.mockResolvedValue(BETO);
+    const play = await started(draft.id);
+    const question = play.questions[0]!;
+    await showQuestion({ playId: play.playId, questionId: question.id });
+    at(2000);
+    await answerQuestion({ playId: play.playId, questionId: question.id, optionId: correctOf(draft, question.id) });
+    const beto = await finishPlay({ playId: play.playId });
+    expect(beto.ok && beto.result.leaderboard).toEqual({
+      entries: [
+        { rank: 1, displayName: "Ana", score: 1500, correctCount: 1, totalMs: 0, isYou: false },
+        { rank: 2, displayName: "Beto", score: expect.any(Number), correctCount: 1, totalMs: 2000, isYou: true },
+      ],
+      you: null,
+    });
+    // Nothing on the board says who a player is.
+    expect(JSON.stringify(beto)).not.toMatch(/beto"|ana"|playId|userId/);
+  });
+
+  it("shows a replay the board with the player's ranked entry, and doesn't refresh it", async () => {
+    const draft = await seedTrivia(db, readyDraft({ questions: [readyQuestion()] }));
+    await playThrough(draft);
+    updateTag.mockClear();
+    const replay = await playThrough(draft);
+    expect(replay.isRanked).toBe(false);
+    expect(replay.leaderboard?.entries).toEqual([expect.objectContaining({ displayName: "Ana", isYou: true })]);
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("leaves hidden entries off the board", async () => {
+    const draft = await seedTrivia(db, readyDraft({ questions: [readyQuestion()] }));
+    await playThrough(draft);
+    await db.update(plays).set({ hidden: true });
+    getPlayer.mockResolvedValue(BETO);
+    const beto = await playThrough(draft);
+    expect(beto.leaderboard?.entries.map((entry) => entry.displayName)).toEqual(["Beto"]);
   });
 });

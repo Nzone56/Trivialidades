@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { ResultsBoard } from "@/features/leaderboard/components/ResultsBoard";
 import { PlayerIdentityStep } from "@/features/players/components/PlayerIdentityStep";
 import { PLAYERS_COPY } from "@/features/players/copy";
 import type { Player } from "@/features/players/types/player";
@@ -54,7 +55,14 @@ export function LivePlay({ trivia, player, googleEnabled, returnPath }: LivePlay
 
   return (
     <main className="flex w-full flex-1 flex-col">
-      <PlayGame trivia={trivia} backend={backend} playerName={name} isPreview={false} exit={{ href: triviaPublicPath(trivia.slug), label: PLAY_COPY.results.back }} />
+      <PlayGame
+        trivia={trivia}
+        backend={backend}
+        playerName={name}
+        isPreview={false}
+        exit={{ href: triviaPublicPath(trivia.slug), label: PLAY_COPY.results.back }}
+        renderResults={(result) => result.leaderboard && <ResultsBoard board={result.leaderboard} />}
+      />
     </main>
   );
 }

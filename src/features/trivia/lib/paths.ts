@@ -17,3 +17,8 @@ export function triviaPlayPath(slug: string): string {
 export function triviaPreviewPath(id: string): string {
   return `${triviaBuilderPath(id)}/vista-previa`;
 }
+
+/** The admin's moderation of a trivia's leaderboard (#9). */
+export function triviaRankingPath(id: string): string {
+  return `${triviaBuilderPath(id)}/ranking`;
+}

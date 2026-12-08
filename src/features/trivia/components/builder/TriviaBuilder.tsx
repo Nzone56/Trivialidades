@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useReducer, useState, useTransition } from "react";
-import { ArrowLeft, Play } from "lucide-react";
+import { ArrowLeft, Play, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui
 import { TRIVIA_COPY } from "../../copy";
 import { useUnsavedChangesWarning } from "../../hooks/useUnsavedChangesWarning";
 import { builderReducer, initBuilderState } from "../../lib/builderReducer";
-import { triviaPreviewPath } from "../../lib/paths";
+import { triviaPreviewPath, triviaRankingPath } from "../../lib/paths";
 import { saveTrivia, setTriviaPublished } from "../../server/actions";
 import type { ActionResult, TriviaDraft, TriviaMeta } from "../../types/trivia";
 
@@ -136,6 +136,11 @@ export function TriviaBuilder({ initialDraft, meta }: TriviaBuilderProps) {
           <PillButton asChild variant="ghost" size="icon" className="shrink-0">
             <Link href={triviaPreviewPath(state.draft.id)} aria-label={TRIVIA_COPY.builder.preview.playIt} title={TRIVIA_COPY.builder.preview.playItHint}>
               <Play aria-hidden="true" />
+            </Link>
+          </PillButton>
+          <PillButton asChild variant="ghost" size="icon" className="shrink-0">
+            <Link href={triviaRankingPath(state.draft.id)} aria-label={TRIVIA_COPY.builder.preview.ranking} title={TRIVIA_COPY.builder.preview.rankingHint}>
+              <Trophy aria-hidden="true" />
             </Link>
           </PillButton>
           <PillButton type="button" variant="outline" size="sm" disabled={isPending} onClick={onTogglePublished}>

@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
 
+import { PillButton, PillIcon } from "@/shared/components/brand/button/PillButton";
 import { Equalizer } from "@/shared/components/brand/decor/Equalizer";
 import { Marquee } from "@/shared/components/brand/decor/Marquee";
 import { Bezel } from "@/shared/components/brand/surface/Bezel";
-import { Tag, TagDot } from "@/shared/components/brand/tag/Tag";
+import { Tag } from "@/shared/components/brand/tag/Tag";
 import { Reveal } from "@/shared/components/motion/Reveal";
 import { ScrubWords } from "@/shared/components/motion/ScrubWords";
 import { SplitReveal } from "@/shared/components/motion/SplitReveal";
@@ -13,16 +15,20 @@ import { HOME_COPY } from "../copy";
 
 const [wordTop, wordBottom] = HOME_COPY.wordmark;
 
-/** The public home until published trivias are listed: wordmark hero, genres band, the idea and how to play. */
-export function HomePlaceholder() {
+/** The public home: wordmark hero, genres band, the published trivias, the idea and how to play. */
+export function HomeView({ trivias }: { /** The trivia grid (streamed in its own Suspense boundary). */ trivias: ReactNode }) {
   return (
     <main className="relative w-full max-w-full flex-1 overflow-x-clip">
       <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-5 sm:px-8 sm:pt-7">
         <span className="font-display text-lg font-bold tracking-tight">{HOME_COPY.title}</span>
-        <Tag variant="accent">
-          <TagDot />
-          {HOME_COPY.soon}
-        </Tag>
+        <PillButton asChild variant="outline" size="sm">
+          <a href="#trivias">
+            {HOME_COPY.browse}
+            <PillIcon>
+              <ArrowDown className="size-4" />
+            </PillIcon>
+          </a>
+        </PillButton>
       </header>
 
       <section className="flex min-h-dvh flex-col justify-between gap-10 px-4 pt-24 pb-8 sm:px-8 sm:pt-28">
@@ -55,6 +61,16 @@ export function HomePlaceholder() {
           </span>
         ))}
       </Marquee>
+
+      <section id="trivias" aria-labelledby="trivias-title" className="flex scroll-mt-8 flex-col gap-10 px-4 py-20 sm:px-8 md:py-28">
+        <div className="flex flex-col gap-5">
+          <Tag>{HOME_COPY.gridEyebrow}</Tag>
+          <h2 id="trivias-title" className="max-w-4xl font-display text-headline font-bold text-balance">
+            {HOME_COPY.gridTitle}
+          </h2>
+        </div>
+        {trivias}
+      </section>
 
       <section className="flex flex-col gap-8 px-4 py-28 sm:px-8 md:py-44">
         <Tag>{HOME_COPY.ideaEyebrow}</Tag>
